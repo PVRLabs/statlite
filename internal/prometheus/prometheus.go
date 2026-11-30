@@ -74,16 +74,12 @@ type Client struct {
 }
 
 func NewClient(timeout time.Duration, limits Limits, auth *BasicAuth) (*Client, error) {
-	return newClient(timeout, limits, auth, nil)
+	return NewClientWithTransport(timeout, limits, auth, nil)
 }
 
 // NewClientWithTransport creates a client using transport while retaining the
 // same timeout, redirect, authentication, and parsing rules as NewClient.
 func NewClientWithTransport(timeout time.Duration, limits Limits, auth *BasicAuth, transport http.RoundTripper) (*Client, error) {
-	return newClient(timeout, limits, auth, transport)
-}
-
-func newClient(timeout time.Duration, limits Limits, auth *BasicAuth, transport http.RoundTripper) (*Client, error) {
 	if timeout <= 0 {
 		return nil, errors.New("Prometheus timeout must be positive")
 	}
@@ -158,11 +154,7 @@ func (c *Client) Scrape(ctx context.Context, endpoint string, handler Handler) (
 		body = gz
 	}
 	body = &countingReader{r: body, max: c.limits.MaxDecompressedBytes, name: "decompressed response"}
-	stats, err := Parse(body, format, c.limits, handler)
-	if err != nil {
-		return stats, err
-	}
-	return stats, nil
+	return Parse(body, format, c.limits, handler)
 }
 
 type Format string

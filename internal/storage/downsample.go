@@ -14,7 +14,7 @@ import "time"
 // Empty buckets are not synthesized. Bucket identities are retained only when
 // every contributing sample has the same value.
 //
-// Aggregation runs in a single pass. If no two points share a bucket, the
+// If no two consecutive points share a bucket, the
 // original series is returned unchanged (native resolution). Aggregation
 // assumes points already contain restart-aware counter deltas.
 func AggregateSeries(series *Series, bucketDuration time.Duration) *Series {
@@ -22,52 +22,48 @@ func AggregateSeries(series *Series, bucketDuration time.Duration) *Series {
 		return series
 	}
 
-	out := &Series{
-		CPUUnit:         series.CPUUnit,
-		CPUUnitAssumed:  series.CPUUnitAssumed,
-		CPUUnitConflict: series.CPUUnitConflict,
-		Start:           series.Start,
-		End:             series.End,
-		Points:          make([]SeriesPoint, 0, len(series.Points)),
-		FirstPollID:     series.FirstPollID,
-		LatestPoint:     series.LatestPoint,
-		CurrentHostDisk: series.CurrentHostDisk,
+	bucketStart := func(timestamp time.Time) time.Time {
+		start := clockBucketStart(timestamp, bucketDuration)
+		if start.Before(series.Start) {
+			return series.Start.UTC()
+		}
+		return start
 	}
 
-	merged := false
-	var acc *bucketAccumulator
-	flush := func() {
-		if acc == nil {
-			return
+	first := bucketStart(series.Points[0].Timestamp)
+	previous := first
+	i := 1
+	for ; i < len(series.Points); i++ {
+		current := bucketStart(series.Points[i].Timestamp)
+		if current.Equal(previous) {
+			break
 		}
-		out.Points = append(out.Points, acc.point())
-		acc = nil
+		previous = current
 	}
-
-	for i := range series.Points {
-		point := series.Points[i]
-		bucketStart := clockBucketStart(point.Timestamp, bucketDuration)
-		if bucketStart.Before(series.Start) {
-			// Keep the first partial bucket inside the requested range while
-			// leaving every later bucket on a stable UTC clock boundary.
-			bucketStart = series.Start.UTC()
-		}
-		if acc == nil || !acc.start.Equal(bucketStart) {
-			flush()
-			acc = newBucketAccumulator(bucketStart)
-			acc.add(point)
-			continue
-		}
-		merged = true
-		acc.add(point)
-	}
-	flush()
-
-	if !merged {
-		// Sparse series: at most one sample per clock bucket — keep native points.
+	if i == len(series.Points) {
 		return series
 	}
-	return out
+
+	out := *series
+	// Include space for the partial first bucket and the final bucket.
+	span := series.Points[len(series.Points)-1].Timestamp.Sub(first)
+	capacity := len(series.Points)
+	if buckets := span / bucketDuration; buckets >= 0 && buckets < time.Duration(capacity-1) {
+		capacity = int(buckets) + 2
+	}
+	out.Points = make([]SeriesPoint, 0, capacity)
+	acc := newBucketAccumulator(first)
+	acc.add(series.Points[0])
+	for _, point := range series.Points[1:] {
+		start := bucketStart(point.Timestamp)
+		if !acc.start.Equal(start) {
+			out.Points = append(out.Points, acc.point())
+			acc = newBucketAccumulator(start)
+		}
+		acc.add(point)
+	}
+	out.Points = append(out.Points, acc.point())
+	return &out
 }
 
 // clockBucketStart returns the UTC start of the bucket containing timestamp,
@@ -114,11 +110,9 @@ func (a *bucketAccumulator) add(point SeriesPoint) {
 	} else {
 		if a.pollIDCommon && a.pollID != point.PollID {
 			a.pollIDCommon = false
-			a.pollID = 0
 		}
 		if a.appRunCommon && !sameAppRun(a.appRunID, point.AppRunID) {
 			a.appRunCommon = false
-			a.appRunID = nil
 		}
 	}
 

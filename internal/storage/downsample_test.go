@@ -394,3 +394,29 @@ func assertFloatPtr(t *testing.T, name string, got *float64, want float64) {
 		t.Fatalf("%s = %v, want %v", name, *got, want)
 	}
 }
+
+func BenchmarkAggregateSeries(b *testing.B) {
+	for _, tc := range []struct {
+		name string
+		step time.Duration
+	}{
+		{"sparse", 5 * time.Minute},
+		{"dense", time.Second},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			start := time.Date(2026, 7, 1, 0, 0, 0, 0, time.UTC)
+			series := &Series{Start: start, Points: make([]SeriesPoint, 1024)}
+			for i := range series.Points {
+				series.Points[i] = SeriesPoint{
+					PollID:    int64(i + 1),
+					Timestamp: start.Add(time.Duration(i) * tc.step),
+					Requests:  f64(2),
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				AggregateSeries(series, time.Minute)
+			}
+		})
+	}
+}
