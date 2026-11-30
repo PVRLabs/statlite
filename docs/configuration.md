@@ -1,14 +1,6 @@
 # Configuration
 
-StatLite supports [Spring Boot Actuator](#spring-boot-actuator),
-[Quarkus Micrometer metrics](#quarkus-micrometer-metrics), and
-[Micronaut Micrometer metrics](#micronaut-micrometer-metrics) targets. Applications
-can also expose the fixed [StatLite Metrics v1](statlite-metrics-v1.md) JSON
-profile, with [ready-to-use integration guides](integrate/) for FastAPI,
-Express, Django, Go `net/http`, and Gin. Depending on the integration and
-available signals, StatLite monitors application status, traffic, latency, CPU,
-and runtime memory without a full observability stack. StatLite is not a
-Prometheus/Grafana replacement.
+Choose a target from the [support matrix](integrations.md). Each guide lists exporter prerequisites and available signals. Applications can also expose the fixed [StatLite Metrics v1 JSON profile](statlite-metrics-v1.md).
 
 ## Basic configuration
 
@@ -95,6 +87,12 @@ checks metrics and does not request health; configure authenticated targets
 manually with the shared Basic Auth block.
 Compatibility with the supported metrics contract does not prove Micronaut
 framework identity.
+
+For Traefik, inspect the exact metrics URL with the provider-qualified service label. Use the same value for `service` in YAML.
+
+```bash
+statlite inspect --type traefik --service alpha@file http://127.0.0.1:8082/metrics
+```
 
 FastAPI uses `type: fastapi` and the exact
 `prometheus-fastapi-instrumentator` metrics URL:
@@ -276,8 +274,7 @@ targets with a compatible stored baseline use the configured interval normally.
 At least one target is required. Names must be unique.
 
 Target URLs must use `http://` or `https://`, include a host, and omit
-fragments; Caddy, Quarkus, Micronaut, and StatLite Metrics URLs may include queries, and
-canonical target URLs do not support embedded credentials.
+fragments and embedded credentials. For exporter-specific URL requirements and complete target YAML, see [Traefik](targets/traefik.md), [FastAPI](targets/fastapi.md), [Django](targets/django.md), [Flask](targets/flask.md), [Express](targets/express.md), [Fastify](targets/fastify.md).
 
 ### Caddy HTTP metrics
 

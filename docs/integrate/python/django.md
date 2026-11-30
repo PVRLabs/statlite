@@ -1,5 +1,7 @@
 # Integrate Django with StatLite Metrics
 
+For the simplest setup, start with the [native Django target](../../targets/django.md). Use this Metrics v1 recipe for application-owned measurements and explicit health reporting.
+
 This guide adds lightweight Django application monitoring using the fixed
 `statlite-metrics/v1` JSON profile and a copyable application-owned helper.
 
@@ -33,7 +35,7 @@ identifiers.
 
 ## When to use this integration
 
-Django does not have a first-class StatLite target type. Use this direct v1
+Use this direct v1
 integration when StatLite's fixed traffic, error, average-latency, status,
 CPU, memory, and restart signals fit the application's operational needs. This
 in-memory helper is a single-worker integration. A single Django
@@ -333,7 +335,7 @@ require StatLite to authenticate. Do not place a Basic Auth or other credential
 challenge between StatLite and this endpoint. Restrict access because the
 endpoint exposes operational data.
 
-## References and future first-class support
+## References
 
 - [Runnable Django demo](../../../examples/python-django-demo/)
 - [StatLite Metrics v1 specification](../../statlite-metrics-v1.md)
@@ -342,7 +344,3 @@ endpoint exposes operational data.
 - [StatLite configuration](../../configuration.md)
 - [Django middleware](https://docs.djangoproject.com/en/5.2/topics/http/middleware/)
 - [Django request and response objects](https://docs.djangoproject.com/en/5.2/ref/request-response/)
-
-Interested in a first-class Django target? [Open an issue](https://github.com/PVRLabs/statlite/issues/new/choose)
-or [start a GitHub Discussion](https://github.com/PVRLabs/statlite/discussions/new/choose).
-We're open to exploring it.

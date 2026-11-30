@@ -7,27 +7,9 @@ operating a Prometheus server and Grafana stack.
 
 ## Choose an integration path
 
-1. Check the [supported integrations](../integrations.md). If StatLite has a
-   first-class integration for your framework, use that target type and its
-   documented framework contract.
-2. If StatLite does not have a first-class integration, check the framework
-   guides below. Use the direct
-   [`statlite-metrics/v1`](../statlite-metrics-v1.md) integration when the
-   framework's execution model fits the lightweight application-owned
-   endpoint. Your application exposes `GET /statlite/metrics`, and StatLite
-   polls that bounded JSON endpoint with `type: statlite-metrics`.
-3. Follow the framework guide below to add the application middleware, helper,
-   and endpoint. Generating StatLite YAML does not replace the required
-   application integration.
+Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 remains fully supported for application-owned instrumentation, explicit health reporting and control over collection. Existing v1 deployments can continue as configured.
 
-Both paths are intentional choices. First-class integrations are useful when a
-framework has a stable, recognizable contract and enough value or demand to
-maintain it. Direct v1 integration is a small, language-neutral choice for
-applications whose operational needs fit StatLite's fixed vocabulary. Read
-[Why StatLite Metrics?](../monitoring-options.md#why-statlite-metrics) for the product and
-technical tradeoffs. The [lightweight integration principles](principles.md)
-record the implementation philosophy and certification boundaries shared by
-application-owned integrations.
+Find exporter setup and target YAML in the [native support matrix](../integrations.md). For v1, choose a guide below to expose the application-owned JSON endpoint.
 
 ## Framework guides
 
@@ -39,8 +21,7 @@ application-owned integrations.
 | Go `net/http` | [Go `net/http`](go/net-http.md) | [Go net/http demo](../../examples/go-net-http-demo/) |
 | Gin | [Gin](go/gin.md) | [Go Gin demo](../../examples/go-gin-demo/) |
 
-These frameworks do not have first-class target types; their guides use
-`type: statlite-metrics`. The stable guide locations are suitable for linking
+These examples use `type: statlite-metrics`. The stable guide locations are suitable for linking
 from configuration tools. Each guide uses the conventional `/statlite/metrics`
 endpoint and requires an application setup step.
 

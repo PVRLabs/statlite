@@ -47,7 +47,9 @@ The shared matrix currently exercises:
 - [FastAPI](../examples/python-fastapi-demo/) through the
   [`statlite-metrics/v1` guide](integrate/python/fastapi.md).
 - [Express](../examples/node-express-demo/) through the
-  [`statlite-metrics/v1` guide](integrate/node/express.md).
+  [`statlite-metrics/v1` guide](integrate/node/express.md) and the
+  [native Express exporter smoke test](../test/integration/express/).
+- [Flask](targets/flask.md) through the [native exporter smoke test](../test/integration/flask/).
 - [Fastify](targets/fastify.md) through the pinned
   [native exporter smoke test](../test/integration/fastify/), covering scrape
   exclusion, unmatched 404s, an unhandled 500, and average latency.

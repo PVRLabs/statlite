@@ -6,13 +6,12 @@
 [![GitHub release](https://img.shields.io/github/v/release/PVRLabs/statlite)](https://github.com/PVRLabs/statlite/releases)
 [![CI](https://github.com/PVRLabs/statlite/actions/workflows/test.yml/badge.svg)](https://github.com/PVRLabs/statlite/actions/workflows/test.yml)
 [![License](https://img.shields.io/github/license/PVRLabs/statlite)](LICENSE)
-[![Frameworks: Spring Boot · Quarkus · Micronaut](https://img.shields.io/badge/Frameworks-Spring%20Boot%20%C2%B7%20Quarkus%20%C2%B7%20Micronaut-e7e7e7?labelColor=333)](docs/integrations.md)
 [![Go](https://img.shields.io/github/go-mod/go-version/PVRLabs/statlite?label=Go&logo=go&logoColor=white)](go.mod)
 
-StatLite provides lightweight, self-hosted application monitoring for apps running
-on VPSs and small servers. One Go binary polls multiple applications, stores
-metrics locally in SQLite, and provides built-in historical
-charts, without requiring Prometheus or Grafana.
+StatLite provides lightweight, self-hosted monitoring for Spring Boot and other applications running on VPSs and small servers.
+One Go binary polls Spring Boot Actuator
+and other supported metrics endpoints, stores metrics locally in SQLite, and
+provides built-in historical charts without requiring Prometheus or Grafana.
 
 🌐 [Website](https://pvrlabs.xyz/statlite) · 👀 [Interactive demo](https://pvrlabs.xyz/statlite/demo.html)
 
@@ -21,8 +20,10 @@ charts, without requiring Prometheus or Grafana.
   <br><sub>Main application dashboard for the Spring target.</sub>
 </p>
 
-StatLite supports Spring Boot, Quarkus, and Micronaut integrations, and other
-applications through [a small, fixed JSON metrics endpoint](docs/statlite-metrics-v1.md).
+Beyond Spring Boot, native coverage extends to Quarkus and Micronaut, selected
+Python and Node.js frameworks, and HTTP traffic through Caddy and Traefik.
+[StatLite Metrics v1](docs/statlite-metrics-v1.md) is a fully supported alternative
+for applications that expose their own metrics endpoint.
 It collects traffic, latency, CPU, memory, optional application health, and
 optional host metrics. Metrics and history stay on your server, without
 continuously sending application metrics to a third-party monitoring SaaS.
@@ -116,14 +117,14 @@ local browser. SSH authenticates the connection, so you can use your existing
 SSH login and keep the dashboard port private. See
 [Security and Remote Access](docs/security.md) for details and alternatives.
 
-For applications behind Caddy, configure [native Caddy HTTP monitoring](docs/targets/caddy.md)
-with an exact metrics URL and host. It observes HTTP traffic without application
-instrumentation.
+For proxy-level HTTP monitoring, select one [Caddy host](docs/targets/caddy.md)
+or one [Traefik service](docs/targets/traefik.md).
 
 ## Supported metric sources
 
 StatLite collects application health, traffic, latency, CPU, and memory metrics,
-depending on the integration.
+depending on the integration. Spring Boot Actuator is the reference for
+application metrics and health.
 
 - **[Spring Boot](docs/targets/spring.md):** Actuator health, request metrics,
   JVM heap, process CPU, and optional host metrics. Supports Micrometer
@@ -133,6 +134,8 @@ depending on the integration.
   Health.
 - **[Micronaut](docs/targets/micronaut.md):** Request, latency, CPU, JVM heap,
   and process metrics through Micrometer Prometheus. Optional management health.
+- Python exporters for [FastAPI](docs/targets/fastapi.md), [Django](docs/targets/django.md), [Flask](docs/targets/flask.md).
+- Node.js exporters for [Express](docs/targets/express.md), [Fastify](docs/targets/fastify.md).
 - **[StatLite Metrics v1](docs/statlite-metrics-v1.md):** A small JSON endpoint
   for applications in any language. [Integration guides](docs/integrate/) cover
   FastAPI, Express, Django, Go `net/http`, and Gin.

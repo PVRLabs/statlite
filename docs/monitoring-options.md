@@ -9,11 +9,9 @@ applications, local SQLite history, retention, host visibility, and a dashboard
 in one small process. Current measurements show roughly 10 to 15 MiB of idle
 RSS. This is an observed range, not a maximum-memory guarantee.
 
-Beyond its Spring Boot, Quarkus, and Micronaut integrations, applications can
-expose the small, fixed [StatLite Metrics v1 profile](statlite-metrics-v1.md) to use the
-same collection, history, and dashboard without adopting a general-purpose
-telemetry pipeline. A [Caddy integration](targets/caddy.md) also provides HTTP
-traffic metrics for supported reverse-proxy setups.
+For Spring Boot, use Actuator. For other supported frameworks, start with the
+documented native target. StatLite polls the metrics endpoint directly without
+a Prometheus server or StatLite SDK. StatLite Metrics v1 remains fully supported for application-owned instrumentation, explicit health reporting and control over collection. Existing v1 deployments can continue as configured. See the [supported integrations](integrations.md) for application and reverse-proxy targets.
 
 > **In short:** StatLite trades observability breadth for a very small complete
 > deployment, local control, and low operational complexity.
@@ -37,9 +35,7 @@ fleet-scale operation.
 
 ## Why StatLite Metrics?
 
-For applications without a first-class StatLite target, use StatLite Metrics
-v1 when the application can expose a small endpoint and its operational needs
-fit StatLite's fixed vocabulary. The profile provides traffic, HTTP errors,
+Choose Metrics v1 when the application can expose a small endpoint and its operational needs fit the fixed vocabulary. The profile provides traffic, HTTP errors,
 average latency, application and optional database status, restart and runtime
 signals, and basic process or host resources. See the [integration guide
 index](integrate/) to choose between a first-class integration and direct v1
@@ -243,6 +239,8 @@ StatLite's small model leaves room for practical deployment choices without
 turning the core process into a general-purpose monitoring system.
 
 ### Multi-process applications
+
+The [native FastAPI guide](targets/fastapi.md) includes a certified two-worker Uvicorn recipe using a shared registry for HTTP metrics.
 
 The direct StatLite Metrics helpers intentionally keep counters process-local
 and simple. Today, a multi-process deployment should use stable per-process

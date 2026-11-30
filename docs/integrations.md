@@ -1,7 +1,9 @@
 # Supported integrations
 
-StatLite supports a small set of framework/application integrations, including
-explicitly certified setups where no framework-owned contract exists.
+Spring Boot Actuator is StatLite’s reference integration for application metrics
+and health. Native coverage also includes selected Java,
+Python and Node.js frameworks and HTTP reverse proxies. Each target guide
+describes its tested setup and available signals.
 Prometheus and OpenMetrics are wire formats used by some adapters; StatLite is
 not a generic Prometheus scraper or metrics database.
 
@@ -20,8 +22,15 @@ incompatible measurements. See the
 | Quarkus 3.39.x | Supported | Micrometer Prometheus/OpenMetrics exposition; optional SmallRye Health | Conventional `/q/metrics`; optional `/q/health` | Explicit `quarkus` target; datasource health is normalized when published. |
 | [Micronaut 5.2.11 (tested setup)](targets/micronaut.md#tested-versions) | Supported | Micrometer 1.17.1 Prometheus exposition; optional management health | Exact `/prometheus`; optional `/health` | Public CI and private certification; explicit `micronaut` target; JDBC health requires visible aggregate details. |
 | [Caddy 2.11.4](targets/caddy.md) | Supported | Built-in per-host HTTP duration counters | Exact metrics URL plus required host | Named HTTPS site with one direct reverse proxy; HTTP charts only, no application health or resources. |
-| [Fastify 5.6.2](targets/fastify.md) | Supported | fastify-metrics 12.1.0 | Direct metrics URL | Single process with unmatched-route tracking and scrape exclusion. |
+| [Traefik 3.8.0](targets/traefik.md) | Supported | Built-in service metrics | Exact URL and service label | Proxy HTTP traffic and latency. Backend health and resources are unavailable. |
+| [FastAPI 0.121.3](targets/fastapi.md) | Supported | prometheus-fastapi-instrumentator | Direct metrics URL | Exact 404 requires exact statuses. The certified two-worker aggregate exposes HTTP signals only. |
+| [Django 5.2.8](targets/django.md) | Supported | django-prometheus | Exact URL and inline or separate mode | Single process. Average latency requires the separate listener. |
+| [Flask 3.1.2](targets/flask.md) | Supported | prometheus-flask-exporter | Exact metrics URL | Single process. Path histogram overflow leaves HTTP counts available. |
+| [Express 5.1.0](targets/express.md) | Supported | express-prom-bundle | Exact metrics URL | Single process. Middleware order sets coverage. Optional process metrics include V8 heap. |
+| [Fastify 5.6.2](targets/fastify.md) | Supported | fastify-metrics 12.1.0 | Direct metrics URL | Single process. Enable unmatched-route tracking for full 404 coverage. Use the direct scrape URL. |
 | StatLite Metrics v1 | Supported | Fixed `statlite-metrics/v1` response | `/statlite/metrics` | Fixed producer contract for StatLite and compatible applications. See the [direct integration guides](integrate/). |
+
+For these six exporters, UP indicates successful collection. Application and database health are unavailable. The Python targets omit heap, and the FastAPI multiprocess recipe also omits CPU and process identity.
 
 Support means that the integration has an owned endpoint and source contract,
 bounded collection behavior, normalization rules, and regression or
@@ -85,10 +94,7 @@ Docker read-only endpoint recipes and the tested version.
 
 ## Scope boundaries
 
-For applications without a first-class framework target, use the [StatLite
-Metrics integration path](integrate/) when the application can own the fixed
-`/statlite/metrics` endpoint and its cumulative state. The guides cover
-FastAPI, Express, Django, Go `net/http`, and Gin.
+Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 remains fully supported for application-owned instrumentation, explicit health reporting and control over collection. Existing v1 deployments can continue as configured. See the [Metrics v1 guides](integrate/).
 The [Javalin recipe](integrate/java/javalin.md) is outside integration CI.
 Application integration is still required.
 
@@ -97,7 +103,6 @@ metric storage, Prometheus querying, remote write, or a Prometheus-compatible
 time-series database. Supported integrations expose only the normalized
 concepts that StatLite can use for its dashboard, health, and diagnostics.
 
-Future first-class Go, Gin, Node, Python, and other framework adapters
-must omit
+Framework adapters omit
 health when their certified integration contract has no explicit authoritative
 health signal. Metrics collection alone establishes reporting availability.

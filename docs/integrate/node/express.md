@@ -1,5 +1,7 @@
 # Integrate Express with StatLite Metrics
 
+For the simplest setup, start with the [native Express target](../../targets/express.md). Use this Metrics v1 recipe for application-owned measurements and explicit health reporting.
+
 This guide adds lightweight Node.js/Express application monitoring using the
 fixed `statlite-metrics/v1` JSON profile and a copyable application-owned
 helper.
@@ -34,7 +36,7 @@ identifiers.
 
 ## When to use this integration
 
-Express does not have a first-class StatLite target type. Use this direct v1
+Use this direct v1
 integration when StatLite's fixed traffic, error, average-latency, status,
 restart, and process signals fit the application's operational needs. This
 in-memory helper supports one process or worker. Cluster mode,
@@ -289,7 +291,7 @@ require StatLite to authenticate. Do not place a Basic Auth or other credential
 challenge between StatLite and this endpoint. Restrict access because the
 endpoint exposes operational data.
 
-## References and future first-class support
+## References
 
 - [Article: Lightweight Express monitoring](https://pvrlabs.xyz/articles/lightweight-express-monitoring.html)
 
@@ -300,7 +302,3 @@ endpoint exposes operational data.
 - [StatLite configuration](../../configuration.md)
 - [Express middleware](https://expressjs.com/en/guide/using-middleware.html)
 - [Node.js process APIs](https://nodejs.org/api/process.html)
-
-Interested in a first-class Express target? [Open an issue](https://github.com/PVRLabs/statlite/issues/new/choose)
-or [start a GitHub Discussion](https://github.com/PVRLabs/statlite/discussions/new/choose).
-We're open to exploring it.

@@ -1,5 +1,7 @@
 # Integrate FastAPI with StatLite Metrics
 
+For the simplest setup, start with the [native FastAPI target](../../targets/fastapi.md). Use this Metrics v1 recipe for application-owned measurements and explicit health reporting.
+
 This guide adds lightweight FastAPI application monitoring using the fixed
 `statlite-metrics/v1` JSON profile and a copyable application-owned helper. A
 [runnable and tested demo](../../../examples/python-fastapi-demo/) accompanies
@@ -32,7 +34,7 @@ identifiers.
 
 ## When to use this integration
 
-FastAPI does not have a first-class StatLite target type. Use this direct v1
+Use this direct v1
 integration when StatLite's fixed traffic, error, average-latency, status, CPU,
 memory, and restart signals fit the application's operational needs. This
 in-memory helper supports one application process or worker. Multi-worker,
@@ -330,7 +332,7 @@ reachable by StatLite through network or proxy access controls that do not
 require StatLite to authenticate. Restrict access because the endpoint exposes
 operational data.
 
-## References and future first-class support
+## References
 
 - [Article: Monitoring a FastAPI app on a small VPS](https://pvrlabs.xyz/articles/monitoring-fastapi-app-small-vps.html)
 
@@ -340,7 +342,3 @@ operational data.
 - [Integration guide index](../)
 - [StatLite configuration](../../configuration.md)
 - [FastAPI middleware](https://fastapi.tiangolo.com/tutorial/middleware/)
-
-Interested in a first-class FastAPI target? [Open an issue](https://github.com/PVRLabs/statlite/issues/new/choose)
-or [start a GitHub Discussion](https://github.com/PVRLabs/statlite/discussions/new/choose).
-We're open to exploring it.

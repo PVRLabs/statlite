@@ -18,6 +18,12 @@
 - [Quarkus](targets/quarkus.md)
 - [Micronaut](targets/micronaut.md)
 - [Caddy HTTP monitoring](targets/caddy.md)
+- [Traefik](targets/traefik.md)
+- [FastAPI](targets/fastapi.md)
+- [Django](targets/django.md)
+- [Flask](targets/flask.md)
+- [Express](targets/express.md)
+- [Fastify](targets/fastify.md)
 - [StatLite Metrics v1 endpoint contract](statlite-metrics-v1.md)
 - [Public integration testing](integration-testing.md)
 
