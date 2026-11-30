@@ -231,6 +231,7 @@ func TestTraefikNewPositiveTupleRequiresStableIdentity(t *testing.T) {
 		breaks              bool
 	}{
 		{"stable", start + reload, start + reload, false},
+		{"start timestamp jitter", start + reload, "process_start_time_seconds 99\n" + reload, false},
 		{"no proxy identity", reload, reload, true},
 		{"invalid proxy identity", "process_start_time_seconds 0\n" + reload, "process_start_time_seconds 0\n" + reload, true},
 		{"no reload count", start, start, true},

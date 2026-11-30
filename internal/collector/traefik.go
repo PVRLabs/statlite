@@ -30,6 +30,7 @@ type TraefikCollector struct {
 	previous                      requestBaseline
 	previousDurations             map[string]prometheusDuration
 	previousReloadCount           float64
+	previousPollStartedAt         time.Time
 }
 
 func NewTraefikCollector(targetName, endpoint, service string, client *prometheus.Client) *TraefikCollector {
@@ -65,11 +66,24 @@ func (c *TraefikCollector) Collect(ctx context.Context) (*CollectionResult, erro
 	// Configuration reloads can replace the selected population before its
 	// stale series disappear from the exporter.
 	reloadChanged := c.previousReloadCount != scrape.reloadCount
+	// Linux process start time includes a whole-second boot timestamp.
+	// Accept a one-second shift with an unchanged reload count when both
+	// reported starts predate the previous scrape beyond that uncertainty.
+	// A recent start may indicate a rapid restart even if counters grew.
+	previousStart := c.previous.identity
+	previousPoll := float64(c.previousPollStartedAt.UnixMicro()) / 1e6
+	if scrape.reloadCount >= 0 && !reloadChanged &&
+		previousStart > 0 && current.identity > 0 &&
+		(current.identity == previousStart-1 || current.identity == previousStart+1) &&
+		max(current.identity, previousStart) < previousPoll-1 {
+		current.identity = previousStart
+	}
 	// Traefik 3.8.0 creates service counters on first use and retires them
 	// on configuration changes. Require both identity signals in both polls.
 	newTuplesStartAtZero := current.identity > 0 && current.identity == c.previous.identity &&
 		scrape.reloadCount >= 0 && !reloadChanged
 	result.CounterContinuityBreak = reloadChanged || c.previous.breaksContinuity(current, newTuplesStartAtZero)
+	c.previousPollStartedAt = result.PollStartedAt
 	c.previousReloadCount = scrape.reloadCount
 	duration, compatible := scrape.durationTotal()
 	if compatible && !result.CounterContinuityBreak {
