@@ -283,6 +283,7 @@ func TestFrozenDashboardTimeControlsSummaryRangesAndRestartLookup(t *testing.T) 
 
 func TestRootServesDashboardPage(t *testing.T) {
 	statlite := New("127.0.0.1:0", nil)
+	statlite.SetDashboardPollingInterval(45 * time.Second)
 	server := httptest.NewServer(statlite.httpServer.Handler)
 	defer server.Close()
 
@@ -300,6 +301,7 @@ func TestRootServesDashboardPage(t *testing.T) {
 	}
 	content := string(body)
 	for _, want := range []string{
+		`data-polling-interval="45s" data-raw-series="false"`,
 		`<link rel="icon" type="image/png" href="/static/statlite-icon.png">`,
 		`<script src="` + dashboard.ChartJSPath + `"></script>`,
 		`url("` + dashboard.OrbitronFontPath + `")`,

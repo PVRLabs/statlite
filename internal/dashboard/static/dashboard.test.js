@@ -607,6 +607,16 @@ test("footer summary counts reporting independently from application health", ()
     assert.equal(document.getElementById("footer-targets").textContent, "5");
     assert.equal(document.getElementById("footer-reporting").textContent, "3");
     assert.match(document.getElementById("footer-refresh").textContent, /12:34:56/);
+    const interval = document.getElementById("footer-poll-interval");
+    const separator = document.getElementById("footer-poll-interval-separator");
+    assert.equal(interval.hidden, true);
+    assert.equal(separator.hidden, true);
+
+    document.getElementById("dashboard").dataset = { pollingInterval: "45s" };
+    dashboard.renderFooterSummary([]);
+    assert.equal(interval.textContent, "Poll interval: 45s");
+    assert.equal(interval.hidden, false);
+    assert.equal(separator.hidden, false);
   } finally {
     global.document = originalDocument;
   }
@@ -683,6 +693,40 @@ test("renderSeries applies capability visibility with a minimal DOM stub", () =>
     dashboard.renderSeries({ points: [] });
     assert.equal(document.getElementById("host-section").hidden, true);
     assert.equal(document.getElementById("process-section").hidden, true);
+  } finally {
+    global.document = originalDocument;
+  }
+});
+
+test("request and error tooltips distinguish configured and nominal intervals", () => {
+  const originalDocument = global.document;
+  global.document = dashboardDocument();
+  dashboard.state.charts = chartStubs();
+  const settings = { pollingInterval: "45s", rawSeries: "false" };
+  document.getElementById("dashboard").dataset = settings;
+
+  try {
+    const intervalLabels = {
+      "1h": "since previous poll (45s configured interval)",
+      "24h": "(5 min nominal interval)",
+      "7d": "(30 min nominal interval)",
+      "30d": "(2h nominal interval)"
+    };
+    for (const [range, label] of Object.entries(intervalLabels)) {
+      dashboard.state.range = range;
+      dashboard.renderSeries({ points: [] });
+      for (const id of ["requests-tooltip", "errors-tooltip"]) {
+        assert.ok(document.getElementById(id).textContent.endsWith(label + "."));
+      }
+      assert.equal(dashboard.formatValue(1, "requests"), "1 request " + label);
+      assert.equal(dashboard.formatValue(2, "responses"), "2 responses " + label);
+    }
+    settings.rawSeries = "true";
+    dashboard.renderSeries({ points: [] });
+    assert.equal(dashboard.formatValue(2, "responses"), "2 responses since previous poll (45s configured interval)");
+    settings.pollingInterval = "";
+    dashboard.renderSeries({ points: [] });
+    assert.equal(dashboard.formatValue(2, "responses"), "2 responses since previous poll");
   } finally {
     global.document = originalDocument;
   }
@@ -1012,6 +1056,7 @@ function resolveRefresh(requests, target) {
 function resetDashboardState() {
   if (dashboard.state.refreshTimer !== null) clearTimeout(dashboard.state.refreshTimer);
   dashboard.state.range = "1h";
+  dashboard.state.countInterval = "since previous poll";
   dashboard.state.target = "";
   dashboard.state.charts = {};
   dashboard.state.refreshID = 0;

@@ -2,6 +2,7 @@
 
 const state = {
   range: "1h",
+  countInterval: "since previous poll",
   target: "",
   charts: {},
   refreshID: 0,
@@ -427,6 +428,11 @@ function renderFooterSummary(targets, now = new Date()) {
   const reporting = targets.filter((target) => targetPresentation(target).reporting).length;
   setText("footer-targets", String(targets.length));
   setText("footer-reporting", String(reporting));
+  const pollingInterval = document.getElementById("dashboard")?.dataset?.pollingInterval;
+  const intervalItem = document.getElementById("footer-poll-interval");
+  intervalItem.textContent = pollingInterval ? "Poll interval: " + pollingInterval : "";
+  intervalItem.hidden = !pollingInterval;
+  document.getElementById("footer-poll-interval-separator").hidden = !pollingInterval;
   setText("footer-refresh", now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
 }
 
@@ -649,6 +655,16 @@ function renderTargetContext(targets, selected) {
 
 function renderSeries(series) {
   const points = series.points || [];
+  const settings = document.getElementById("dashboard")?.dataset;
+  const bucketIntervals = { "24h": "5 min", "7d": "30 min", "30d": "2h" };
+  const bucketInterval = settings?.rawSeries === "true" ? null : bucketIntervals[state.range];
+  const pollingInterval = settings?.pollingInterval;
+  const configuredInterval = pollingInterval ? " (" + pollingInterval + " configured interval)" : "";
+  state.countInterval = bucketInterval
+    ? "(" + bucketInterval + " nominal interval)"
+    : "since previous poll" + configuredInterval;
+  setText("requests-tooltip", "HTTP request count " + state.countInterval + ".");
+  setText("errors-tooltip", "HTTP error response counts " + state.countInterval + ".");
   const labels = points.map((point) => formatTick(point.timestamp));
   updateChart(state.charts.requests, labels, [points.map((point) => point.requests)]);
   updateChart(state.charts.errors, labels, [
@@ -926,7 +942,12 @@ function formatValue(value, unit) {
   if (unit === "cores") return value.toFixed(2) + " cores";
   if (unit === "mb") return value.toFixed(1) + " MB";
   if (unit === "gb") return value.toFixed(1) + " GB";
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  const number = Number.isInteger(value) ? String(value) : value.toFixed(2);
+  if (unit === "requests" || unit === "responses") {
+    const countUnit = value === 1 ? unit.slice(0, -1) : unit;
+    return number + " " + countUnit + " " + state.countInterval;
+  }
+  return number;
 }
 
 function formatBytes(value) {

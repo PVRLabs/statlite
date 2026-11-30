@@ -259,6 +259,7 @@ func runMonitor(args []string, stdout, stderr io.Writer) int {
 	}
 	srv := server.NewWithManagerRetentionCutoffAndFilesystem(cfg.Server.Listen, manager, serverRetentionDays, retentionCutoff.Current, cfg.Storage.SQLitePath, cfg.Attention)
 	srv.SetRawSeries(*rawSeries)
+	srv.SetDashboardPollingInterval(interval)
 	if dashboardNow != nil {
 		srv.FreezeDashboardTime(*dashboardNow)
 	}

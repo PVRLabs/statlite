@@ -588,7 +588,7 @@ pre {
 }
 </style>
 </head>
-<body>
+<body id="dashboard" data-polling-interval="{{dashboard_polling_interval}}" data-raw-series="{{dashboard_raw_series}}">
 <header>
   <div class="bar">
     <div class="brand">
@@ -634,11 +634,11 @@ pre {
     <div class="chart-grid">
     <div id="application-section" class="application-charts" role="group" aria-labelledby="application-heading">
     <div class="chart">
-      <div class="chart-head"><h2>Requests</h2><div id="requests-note" class="note"></div></div>
+      <div class="chart-head"><h2 class="label-help">Requests <button type="button" class="help" aria-label="Requests help" aria-describedby="requests-tooltip" aria-expanded="false">i</button><span id="requests-tooltip" class="tooltip" role="tooltip">HTTP request count per displayed interval.</span></h2><div id="requests-note" class="note"></div></div>
       <div class="canvas-wrap"><canvas id="requests-chart"></canvas></div>
     </div>
     <div class="chart">
-      <div class="chart-head"><h2>HTTP errors</h2><div id="errors-note" class="note"></div></div>
+      <div class="chart-head"><h2 class="label-help">HTTP errors <button type="button" class="help" aria-label="HTTP errors help" aria-describedby="errors-tooltip" aria-expanded="false">i</button><span id="errors-tooltip" class="tooltip" role="tooltip">HTTP error response counts per displayed interval.</span></h2><div id="errors-note" class="note"></div></div>
       <div class="canvas-wrap"><canvas id="errors-chart"></canvas></div>
     </div>
     <div class="chart">
@@ -685,9 +685,13 @@ pre {
     <span class="footer-separator" aria-hidden="true">|</span>
     <span title="Targets whose latest metrics collection succeeded; not an application-health assertion">Reporting: <span id="footer-reporting">...</span></span>
     <span class="footer-separator" aria-hidden="true">|</span>
+    <span id="footer-poll-interval" hidden></span>
+    <span id="footer-poll-interval-separator" class="footer-separator" aria-hidden="true" hidden>|</span>
     <span>Last refresh: <span id="footer-refresh">...</span></span>
   </div>
   <div class="footer-project">
+    <a href="https://github.com/PVRLabs/statlite/blob/main/docs/dashboard.md" target="_blank" rel="noopener noreferrer">Dashboard guide</a>
+    <span class="footer-separator" aria-hidden="true">|</span>
     <span>{{dashboard_version}}</span>
     <span class="footer-separator" aria-hidden="true">|</span>
     <a href="https://github.com/PVRLabs/statlite" target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>

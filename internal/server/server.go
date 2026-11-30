@@ -61,6 +61,8 @@ type Server struct {
 	lastCPUUsage      float64
 
 	attention config.AttentionConfig
+
+	dashboardPollingInterval time.Duration
 }
 
 func New(listen string, mon *monitor.Monitor) *Server {

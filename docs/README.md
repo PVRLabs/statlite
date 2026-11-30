@@ -29,6 +29,7 @@
 
 ## Reference and design
 
+- [Reading the dashboard](dashboard.md)
 - [Metric vocabulary](metrics.md)
 - [External API v1](api.md)
 - [Telegram application health alerts](../examples/api-automation/telegram.md)
