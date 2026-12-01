@@ -6,6 +6,23 @@ a fallback when a section is missing.
 
 ## Unreleased
 
+## v0.9.0 (2026-12-01)
+
+- Added native Prometheus monitoring for [Traefik](docs/targets/traefik.md),
+  [FastAPI](docs/targets/fastapi.md), [Django](docs/targets/django.md),
+  [Flask](docs/targets/flask.md), [Express](docs/targets/express.md), and
+  [Fastify](docs/targets/fastify.md). Use `statlite inspect` to check endpoint
+  compatibility and generate configuration. Existing Metrics v1 recipes remain
+  supported.
+- Monitor a single Traefik service per target. StatLite tracks request counts,
+  HTTP errors, and average latency, and handles counter boundaries when the
+  proxy reloads or restarts.
+- Document a shared Prometheus registry for FastAPI HTTP metrics with two
+  Uvicorn workers, alongside the single-worker setup.
+- Clarified how the dashboard displays request counts across intervals and
+  documented [chart behavior](docs/dashboard.md). Reduced allocations when
+  downsampling long dashboard ranges.
+
 ## v0.8.0 (2026-11-25)
 
 - **Dashboard Attention** highlights elevated HTTP 5xx rates even while an
