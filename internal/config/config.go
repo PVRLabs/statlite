@@ -22,6 +22,7 @@ const (
 	TargetTypeFlask           = "flask"
 	TargetTypeExpress         = "express"
 	TargetTypeFastify         = "fastify"
+	TargetTypeHono            = "hono"
 	TargetTypeTraefik         = "traefik"
 	TargetTypeCaddy           = "caddy"
 	TargetTypeSpring          = "spring"
@@ -330,16 +331,16 @@ func (c *Config) validateTargets() error {
 			if err := validateMicronautTarget(target); err != nil {
 				return err
 			}
-		case TargetTypeDjango, TargetTypeFastAPI, TargetTypeFlask, TargetTypeExpress, TargetTypeFastify, TargetTypeStatliteMetrics:
+		case TargetTypeDjango, TargetTypeFastAPI, TargetTypeFlask, TargetTypeExpress, TargetTypeFastify, TargetTypeHono, TargetTypeStatliteMetrics:
 			if err := validateExactMetricsTarget(target); err != nil {
 				return err
 			}
 		default:
-			return targetError(target, "type", fmt.Sprintf("unsupported value %q (supported: spring, quarkus, micronaut, statlite-metrics, caddy, traefik, fastapi, django, flask, express, fastify)", targetType))
+			return targetError(target, "type", fmt.Sprintf("unsupported value %q (supported: spring, quarkus, micronaut, statlite-metrics, caddy, traefik, fastapi, django, flask, express, fastify, hono)", targetType))
 		}
 		if target.Auth != nil {
-			if targetType != TargetTypeSpring && targetType != TargetTypeQuarkus && targetType != TargetTypeMicronaut && targetType != TargetTypeCaddy && targetType != TargetTypeTraefik && targetType != TargetTypeFastAPI && targetType != TargetTypeDjango && targetType != TargetTypeFlask && targetType != TargetTypeExpress && targetType != TargetTypeFastify {
-				return targetError(target, "auth", "is supported only for type spring, quarkus, micronaut, caddy, traefik, fastapi, django, flask, express, and fastify")
+			if targetType != TargetTypeSpring && targetType != TargetTypeQuarkus && targetType != TargetTypeMicronaut && targetType != TargetTypeCaddy && targetType != TargetTypeTraefik && targetType != TargetTypeFastAPI && targetType != TargetTypeDjango && targetType != TargetTypeFlask && targetType != TargetTypeExpress && targetType != TargetTypeFastify && targetType != TargetTypeHono {
+				return targetError(target, "auth", "is supported only for type spring, quarkus, micronaut, caddy, traefik, fastapi, django, flask, express, fastify, and hono")
 			}
 			if target.Auth.Type != "basic" {
 				return targetError(target, "auth.type", fmt.Sprintf("unsupported value %q (only basic is supported)", target.Auth.Type))

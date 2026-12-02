@@ -28,6 +28,7 @@ incompatible measurements. See the
 | [Flask 3.1.2](targets/flask.md) | Supported | prometheus-flask-exporter | Exact metrics URL | Single process. Path histogram overflow leaves HTTP counts available. |
 | [Express 5.1.0](targets/express.md) | Supported | express-prom-bundle | Exact metrics URL | Single process. Middleware order sets coverage. Optional process metrics include V8 heap. |
 | [Fastify 5.6.2](targets/fastify.md) | Supported | fastify-metrics 12.1.0 | Direct metrics URL | Single process. Enable unmatched-route tracking for full 404 coverage. Use the direct scrape URL. |
+| [Hono 4.13.23](targets/hono.md) | Supported | @hono/prometheus 1.0.3 | Direct metrics URL | Single Node.js process with @hono/node-server. Register the scrape route before the metrics middleware. |
 | StatLite Metrics v1 | Supported | Fixed `statlite-metrics/v1` response | `/statlite/metrics` | Fixed producer contract for StatLite and compatible applications. See the [direct integration guides](integrate/). |
 
 For these six exporters, UP indicates successful collection. Application and database health are unavailable. The Python targets omit heap, and the FastAPI multiprocess recipe also omits CPU and process identity.

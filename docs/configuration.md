@@ -274,7 +274,7 @@ targets with a compatible stored baseline use the configured interval normally.
 At least one target is required. Names must be unique.
 
 Target URLs must use `http://` or `https://`, include a host, and omit
-fragments and embedded credentials. For exporter-specific URL requirements and complete target YAML, see [Traefik](targets/traefik.md), [FastAPI](targets/fastapi.md), [Django](targets/django.md), [Flask](targets/flask.md), [Express](targets/express.md), [Fastify](targets/fastify.md).
+fragments and embedded credentials. For exporter-specific URL requirements and complete target YAML, see [Traefik](targets/traefik.md), [FastAPI](targets/fastapi.md), [Django](targets/django.md), [Flask](targets/flask.md), [Express](targets/express.md), [Fastify](targets/fastify.md), and [Hono](targets/hono.md).
 
 ### Caddy HTTP metrics
 

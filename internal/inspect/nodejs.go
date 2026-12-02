@@ -19,6 +19,10 @@ func inspectFastify(ctx context.Context, endpoint string) (*Result, error) {
 	return inspectNodeExporter(ctx, endpoint, "Fastify", TargetFastify, collector.DirectRoutePrometheusLimits(), collector.InspectFastify, collector.ErrFastifyIncompatible)
 }
 
+func inspectHono(ctx context.Context, endpoint string) (*Result, error) {
+	return inspectNodeExporter(ctx, endpoint, "Hono", TargetHono, collector.DirectRoutePrometheusLimits(), collector.InspectHono, collector.ErrHonoIncompatible)
+}
+
 func inspectNodeExporter(ctx context.Context, endpoint, name string, targetType TargetType, limits prometheus.Limits,
 	inspect func(context.Context, string, *prometheus.Client) ([]string, []string, error), incompatible error,
 ) (*Result, error) {

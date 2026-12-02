@@ -1,0 +1,10 @@
+{
+  "name": "statlite-hono-smoke",
+  "private": true,
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@hono/prometheus": "1.0.3",
+    "hono": "4.13.23",
+    "prom-client": "15.1.3"
+  }
+}

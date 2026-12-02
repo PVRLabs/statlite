@@ -173,6 +173,8 @@ func (m *Monitor) IntegrationType() string {
 		return config.TargetTypeFlask
 	case *collector.FastifyCollector:
 		return config.TargetTypeFastify
+	case *collector.HonoCollector:
+		return config.TargetTypeHono
 	case *collector.ExpressCollector:
 		return config.TargetTypeExpress
 	case *collector.FastAPICollector:

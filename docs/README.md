@@ -24,6 +24,7 @@
 - [Flask](targets/flask.md)
 - [Express](targets/express.md)
 - [Fastify](targets/fastify.md)
+- [Hono](targets/hono.md)
 - [StatLite Metrics v1 endpoint contract](statlite-metrics-v1.md)
 - [Public integration testing](integration-testing.md)
 

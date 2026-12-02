@@ -50,6 +50,9 @@ The shared matrix currently exercises:
   [`statlite-metrics/v1` guide](integrate/node/express.md) and the
   [native Express exporter smoke test](../test/integration/express/).
 - [Flask](targets/flask.md) through the [native exporter smoke test](../test/integration/flask/).
+- [Hono](targets/hono.md) through the pinned
+  [native exporter smoke test](../test/integration/hono/), covering scrape
+  exclusion, parameterized routes, unmatched requests, and thrown errors.
 - [Fastify](targets/fastify.md) through the pinned
   [native exporter smoke test](../test/integration/fastify/), covering scrape
   exclusion, unmatched 404s, an unhandled 500, and average latency.

@@ -66,6 +66,12 @@ func newCollector(target config.TargetConfig, timeout time.Duration) (monitor.Co
 			return nil, fmt.Errorf("fastify metrics client: %w", err)
 		}
 		return collector.NewFastifyCollector(target.Name, target.URL, client), nil
+	case config.TargetTypeHono:
+		client, err := prometheus.NewClient(timeout, collector.DirectRoutePrometheusLimits(), prometheusAuthConfig(target.Auth))
+		if err != nil {
+			return nil, fmt.Errorf("hono metrics client: %w", err)
+		}
+		return collector.NewHonoCollector(target.Name, target.URL, client), nil
 	case config.TargetTypeExpress:
 		client, err := prometheus.NewClient(timeout, prometheus.DefaultLimits, prometheusAuthConfig(target.Auth))
 		if err != nil {
