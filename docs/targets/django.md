@@ -81,6 +81,10 @@ protected endpoints, configure polling credentials in the
 
 ## Read the dashboard
 
+![StatLite dashboard showing Django requests, HTTP errors, latency, and process CPU](../images/django-dashboard.webp)
+
+The example uses a separate metrics listener and shows a detected restart.
+
 | Signal | Inline | Separate listener |
 | --- | --- | --- |
 | Requests, exact 404, 4xx, and 5xx | Available | Available |
