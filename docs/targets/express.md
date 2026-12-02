@@ -55,6 +55,10 @@ recipe also reports CPU, V8 heap, and process-start capabilities.
 
 ## Read the dashboard
 
+![StatLite dashboard showing Express requests, HTTP errors, latency, and process runtime](../images/express-dashboard.webp)
+
+The example uses process metrics and shows a detected restart.
+
 | Signal | Default recipe | With process metrics |
 | --- | --- | --- |
 | Requests, exact 404, 4xx, and 5xx | Available | Available |
