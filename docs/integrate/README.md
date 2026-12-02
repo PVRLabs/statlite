@@ -17,19 +17,20 @@ Find exporter setup and target YAML in the [native support matrix](../integratio
 | --- | --- | --- |
 | FastAPI | [FastAPI](python/fastapi.md) | [FastAPI demo](../../examples/python-fastapi-demo/) |
 | Express | [Express](node/express.md) | [Express demo](../../examples/node-express-demo/) |
+| TanStack Start | [TanStack Start](node/tanstack-start.md) | [TanStack Start demo](../../examples/tanstack-start-demo/) |
 | Django | [Django](python/django.md) | [Django demo](../../examples/python-django-demo/) |
 | Go `net/http` | [Go `net/http`](go/net-http.md) | [Go net/http demo](../../examples/go-net-http-demo/) |
 | Gin | [Gin](go/gin.md) | [Go Gin demo](../../examples/go-gin-demo/) |
 
-These examples use `type: statlite-metrics`. The stable guide locations are suitable for linking
+These guides use `type: statlite-metrics`. The stable guide locations are suitable for linking
 from configuration tools. Each guide uses the conventional `/statlite/metrics`
 endpoint and requires an application setup step.
 
 ## What the direct helpers add
 
-The five guides above show the complete helper and application registration,
-with runnable source and tests in each demo. You copy the helper into your own
-source tree and can inspect, modify, test, and review it with your usual tools.
+The guides above show the complete helper and application registration. The
+linked demos include runnable source and verification steps. You copy the
+helper into your own source tree and can inspect, modify, test, and review it with your usual tools.
 None requires a StatLite SDK/package or an additional third-party monitoring
 runtime dependency: they use the application's framework and standard runtime
 APIs. FastAPI's helper itself uses only Python's standard library, and Go
@@ -62,7 +63,7 @@ provides the closest useful, low-overhead value through
 | Integration | Memory value |
 | --- | --- |
 | FastAPI and Django | Current Python allocations traced by `tracemalloc` |
-| Express | Current V8 heap used from `process.memoryUsage().heapUsed` |
+| Express and TanStack Start | Current V8 heap used from `process.memoryUsage().heapUsed` |
 | Go `net/http` and Gin | Current allocated Go heap from `runtime.MemStats.Alloc` |
 
 These values are runtime-managed application memory. They are not process RSS,

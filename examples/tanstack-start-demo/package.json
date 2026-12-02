@@ -1,0 +1,23 @@
+{
+  "name": "tanstack-start-demo",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.23.0"
+  },
+  "scripts": {
+    "build": "vite build",
+    "start": "node .output/server/index.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-start": "1.170.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "nitro": "3.0.261103-rc",
+    "vite": "8.4.1"
+  }
+}
