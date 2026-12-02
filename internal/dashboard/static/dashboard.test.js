@@ -718,15 +718,7 @@ test("request and error tooltips distinguish configured and nominal intervals", 
       for (const id of ["requests-tooltip", "errors-tooltip"]) {
         assert.ok(document.getElementById(id).textContent.endsWith(label + "."));
       }
-      assert.equal(dashboard.formatValue(1, "requests"), "1 request " + label);
-      assert.equal(dashboard.formatValue(2, "responses"), "2 responses " + label);
     }
-    settings.rawSeries = "true";
-    dashboard.renderSeries({ points: [] });
-    assert.equal(dashboard.formatValue(2, "responses"), "2 responses since previous poll (45s configured interval)");
-    settings.pollingInterval = "";
-    dashboard.renderSeries({ points: [] });
-    assert.equal(dashboard.formatValue(2, "responses"), "2 responses since previous poll");
   } finally {
     global.document = originalDocument;
   }

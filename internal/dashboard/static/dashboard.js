@@ -942,12 +942,7 @@ function formatValue(value, unit) {
   if (unit === "cores") return value.toFixed(2) + " cores";
   if (unit === "mb") return value.toFixed(1) + " MB";
   if (unit === "gb") return value.toFixed(1) + " GB";
-  const number = Number.isInteger(value) ? String(value) : value.toFixed(2);
-  if (unit === "requests" || unit === "responses") {
-    const countUnit = value === 1 ? unit.slice(0, -1) : unit;
-    return number + " " + countUnit + " " + state.countInterval;
-  }
-  return number;
+  return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
 function formatBytes(value) {
