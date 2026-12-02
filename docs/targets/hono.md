@@ -1,7 +1,5 @@
 # Hono application monitoring
 
-**Availability:** Native Hono support is planned for StatLite v0.9.1 and is not yet available in the latest stable release.
-
 Use the native `hono` target for one Node.js process serving Hono through
 `@hono/node-server`. The integration uses the default classic histogram from
 `@hono/prometheus`. Bun and multi-worker deployments are outside the supported

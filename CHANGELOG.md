@@ -6,6 +6,16 @@ a fallback when a section is missing.
 
 ## Unreleased
 
+## v0.9.1 (2026-12-02)
+
+- Added native [Hono](docs/targets/hono.md) monitoring for a single Node.js
+  process using `@hono/prometheus`. Configure the target with `statlite inspect`.
+- Added StatLite Metrics v1 guides and runnable demos for
+  [TanStack Start](docs/integrate/node/tanstack-start.md) and
+  [AdonisJS](docs/integrate/node/adonisjs.md).
+- Restored concise chart tooltips and added dashboard examples to the
+  [Django](docs/targets/django.md) and [Express](docs/targets/express.md) guides.
+
 ## v0.9.0 (2026-12-01)
 
 - Added native Prometheus monitoring for [Traefik](docs/targets/traefik.md),
