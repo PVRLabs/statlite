@@ -96,7 +96,7 @@ Docker read-only endpoint recipes and the tested version.
 ## Scope boundaries
 
 Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 remains fully supported for application-owned instrumentation, explicit health reporting and control over collection. Existing v1 deployments can continue as configured. See the [Metrics v1 guides](integrate/).
-The [Javalin](integrate/java/javalin.md) and
+The [AdonisJS](integrate/node/adonisjs.md), [Javalin](integrate/java/javalin.md), and
 [TanStack Start](integrate/node/tanstack-start.md) recipes use application-owned
 Metrics v1 endpoints and are outside integration CI.
 

@@ -1,0 +1,14 @@
+{
+  "name": "statlite-adonisjs-demo",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#middleware/*": "./app/middleware/*.js"
+  },
+  "scripts": {
+    "start": "node bin/server.js"
+  },
+  "dependencies": {
+    "@adonisjs/core": "7.7.2"
+  }
+}

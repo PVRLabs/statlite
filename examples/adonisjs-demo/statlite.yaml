@@ -1,0 +1,15 @@
+server:
+  listen: "127.0.0.1:9090"
+
+storage:
+  sqlite_path: "./statlite-adonisjs-demo.sqlite"
+
+polling:
+  # Short interval for a responsive local demo. Use 30s or longer in production.
+  interval: "10s"
+  timeout: "5s"
+
+targets:
+  - name: "adonisjs-demo"
+    type: "statlite-metrics"
+    url: "http://127.0.0.1:3333/statlite/metrics"

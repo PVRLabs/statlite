@@ -17,6 +17,7 @@ Find exporter setup and target YAML in the [native support matrix](../integratio
 | --- | --- | --- |
 | FastAPI | [FastAPI](python/fastapi.md) | [FastAPI demo](../../examples/python-fastapi-demo/) |
 | Express | [Express](node/express.md) | [Express demo](../../examples/node-express-demo/) |
+| AdonisJS | [AdonisJS](node/adonisjs.md) | [AdonisJS demo](../../examples/adonisjs-demo/) |
 | TanStack Start | [TanStack Start](node/tanstack-start.md) | [TanStack Start demo](../../examples/tanstack-start-demo/) |
 | Django | [Django](python/django.md) | [Django demo](../../examples/python-django-demo/) |
 | Go `net/http` | [Go `net/http`](go/net-http.md) | [Go net/http demo](../../examples/go-net-http-demo/) |
@@ -63,7 +64,7 @@ provides the closest useful, low-overhead value through
 | Integration | Memory value |
 | --- | --- |
 | FastAPI and Django | Current Python allocations traced by `tracemalloc` |
-| Express and TanStack Start | Current V8 heap used from `process.memoryUsage().heapUsed` |
+| Express, AdonisJS, and TanStack Start | Current V8 heap used from `process.memoryUsage().heapUsed` |
 | Go `net/http` and Gin | Current allocated Go heap from `runtime.MemStats.Alloc` |
 
 These values are runtime-managed application memory. They are not process RSS,
