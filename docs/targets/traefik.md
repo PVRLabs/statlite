@@ -53,6 +53,10 @@ selector and per-service metrics, then send a request through the service.
 
 ## Read the dashboard
 
+![StatLite dashboard showing Traefik service requests, HTTP errors, and latency](../images/traefik-dashboard.webp)
+
+The example shows traffic for one service, including a gap after a proxy restart.
+
 The profile exposes five HTTP signals for the selected service.
 
 | Signal | Verified coverage |
