@@ -189,12 +189,58 @@ The unmatched request increments both 404 and 4xx by one. A thrown exception
 returned as a 500 increments 5xx by one. Polling and direct scrapes leave all
 HTTP counters and cumulative duration unchanged.
 
-Once StatLite has multiple polls, the dashboard shows traffic, 404/4xx/5xx
-counts, average latency derived from duration and request deltas, CPU in
-cores, and V8 heap. It also shows application status and can detect process
-restarts. The collected request and 5xx deltas feed
-[Attention's elevated 5xx check](../../attention.md) when the configured
-thresholds and poll coverage are met.
+## Reading the dashboard
+
+![StatLite dashboard showing TanStack Start requests, HTTP errors, average latency, process CPU and V8 heap](../../images/tanstack-start-dashboard.webp)
+
+- **Status cards** show reported application status, process start time,
+  detected restarts, and scrape health. The demo leaves database health
+  unreported.
+- **Requests and HTTP errors** show response counts between polls. The 404
+  series is included in 4xx. Request and 5xx deltas feed
+  [Attention's elevated 5xx check](../../attention.md) when its configured
+  thresholds and poll coverage are met.
+- **Average latency** divides the change in cumulative duration by the
+  number of requests in the interval. Timing ends when Start returns the
+  response. An interval without requests has no latency value.
+- **Process runtime** shows V8 heap use and process CPU in cores.
+  A CPU reading of 0.10 cores represents 10% of one logical CPU over the
+  sampling interval.
+
+See the [dashboard guide](../../dashboard.md) for time ranges and counter
+deltas.
+
+## Instrumentation overhead
+
+The recipe uses Node.js built-ins and five cumulative request counters.
+It adds no runtime dependencies, and the counters occupy fixed space
+regardless of how many routes the application serves.
+
+| Measurement | Uninstrumented | Metrics v1 |
+| --- | ---: | ---: |
+| Median idle RSS across trials | 71.0–72.1 MiB | 71.8–72.1 MiB |
+| Median loaded RSS across trials | 76.0–78.4 MiB | 75.9–76.5 MiB |
+| Process CPU per 320 requests | 0.40–0.42 s | 0.44 s |
+| p95 request latency | 8.59–8.80 ms | 9.29–9.92 ms |
+| Short throughput run | 867–899 requests/s | 734–910 requests/s |
+
+The deployed build grew by 1,641 bytes excluding source maps. Metrics
+responses were 376–378 bytes, and trial median loopback scrape times were
+0.41–0.51 ms. Throughput varied across the short trials. These observations
+apply to the demo and workload below.
+
+### Measurement methodology
+
+The comparison used the versions listed above on a single-vCPU, 512 MiB
+Linux x86-64 VM with no swap. The baseline used a pass-through Start entry
+with the same production routes and dependency lockfile. Three paired
+trials alternated run order. Each process served 64 warm-up requests,
+followed by 320 requests split equally between the SSR page and a successful
+server route over four seconds at concurrency four. RSS and process CPU
+came from Linux `/proc`. A separate 400-request burst at the same concurrency
+measured throughput. After the application workload finished, ten sequential
+scrapes of the instrumented build measured response-body size and loopback
+request time. The application workload ran without concurrent scrapes.
 
 ## Deployment limits
 
