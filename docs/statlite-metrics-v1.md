@@ -6,6 +6,12 @@ this same profile for its own self-monitoring. It is not a general-purpose
 metrics protocol: it has no labels, arbitrary metric definitions, or
 Prometheus/OpenMetrics syntax.
 
+Choose Metrics v1 when you want to instrument only essential signals and
+control the cost and scope of collection. The copyable recipes use built-in
+runtime APIs, and aggregate counters can keep metric state independent of
+route count. See the [integration guides](integrate/) for implementation
+details and measured overhead where available.
+
 ## Endpoint contract
 
 An application exposes a `GET` endpoint that returns JSON with a successful

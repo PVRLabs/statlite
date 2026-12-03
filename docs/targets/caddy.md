@@ -4,7 +4,12 @@ Monitor one application's HTTP traffic through Caddy with `type: caddy`, an
 exact metrics `url`, and an exact `host`. No application instrumentation is
 required, and the backend language does not matter. Support is limited to the
 built-in metrics of **Caddy 2.11.4**, with `per_host`, an explicit named HTTPS
-site, and one direct `reverse_proxy`.
+site, and either one direct `reverse_proxy` or a direct static site with
+`root` and `file_server`.
+
+For static Vue/Vite or generated Nuxt output, serve the files directly and
+keep the same per-host metrics and target configuration. See the
+[Vue/Nuxt static hosting guide](../integrate/node/vue-nuxt.md#monitor-a-static-vue-or-nuxt-site).
 
 ## Same VPS
 

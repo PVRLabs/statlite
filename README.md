@@ -139,7 +139,7 @@ application metrics and health.
 - **[StatLite Metrics v1](docs/statlite-metrics-v1.md):** A small JSON endpoint
   for applications in any language. [Integration guides](docs/integrate/) cover
   FastAPI, Express, [AdonisJS](docs/integrate/node/adonisjs.md), [TanStack Start](docs/integrate/node/tanstack-start.md),
-  Django, Go `net/http`, and Gin.
+  [Vue/Nuxt](docs/integrate/node/vue-nuxt.md), Django, Go `net/http`, and Gin.
 
 StatLite and its integration helpers send no telemetry to external collection
 services. StatLite polls your configured endpoints, and metrics remain under

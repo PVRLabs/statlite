@@ -6,6 +6,10 @@ a fallback when a section is missing.
 
 ## Unreleased
 
+- Add a [Vue/Nuxt Metrics v1 guide](docs/integrate/node/vue-nuxt.md) and runnable
+  demo for a persistent Nuxt Node.js server, with measured instrumentation
+  overhead and static hosting guidance.
+
 ## v0.9.1 (2026-12-02)
 
 - Added native [Hono](docs/targets/hono.md) monitoring for a single Node.js

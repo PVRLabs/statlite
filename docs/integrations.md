@@ -21,7 +21,7 @@ incompatible measurements. See the
 | Spring Micrometer Prometheus | Supported | Prometheus/OpenMetrics exposition | Configured Prometheus endpoint | This is a Spring source option, not a generic `prometheus` target. |
 | Quarkus 3.39.x | Supported | Micrometer Prometheus/OpenMetrics exposition; optional SmallRye Health | Conventional `/q/metrics`; optional `/q/health` | Explicit `quarkus` target; datasource health is normalized when published. |
 | [Micronaut 5.2.11 (tested setup)](targets/micronaut.md#tested-versions) | Supported | Micrometer 1.17.1 Prometheus exposition; optional management health | Exact `/prometheus`; optional `/health` | Public CI and private certification; explicit `micronaut` target; JDBC health requires visible aggregate details. |
-| [Caddy 2.11.4](targets/caddy.md) | Supported | Built-in per-host HTTP duration counters | Exact metrics URL plus required host | Named HTTPS site with one direct reverse proxy; HTTP charts only, no application health or resources. |
+| [Caddy 2.11.4](targets/caddy.md) | Supported | Built-in per-host HTTP duration counters | Exact metrics URL plus required host | Named HTTPS site with one direct reverse proxy or direct static file serving. HTTP charts only. |
 | [Traefik 3.8.0](targets/traefik.md) | Supported | Built-in service metrics | Exact URL and service label | Proxy HTTP traffic and latency. Backend health and resources are unavailable. |
 | [FastAPI 0.121.3](targets/fastapi.md) | Supported | prometheus-fastapi-instrumentator | Direct metrics URL | Exact 404 requires exact statuses. The certified two-worker aggregate exposes HTTP signals only. |
 | [Django 5.2.8](targets/django.md) | Supported | django-prometheus | Exact URL and inline or separate mode | Single process. Average latency requires the separate listener. |
@@ -87,17 +87,17 @@ heap size.
 
 ## Caddy
 
-Use [Caddy HTTP monitoring](targets/caddy.md) for one exact host behind a named
-HTTPS site and direct reverse proxy. Requests, errors, and average response time
-are observed at Caddy, independent of backend language. Collection UP does not
-guarantee upstream health. See the guide for both loopback admin and private
-Docker read-only endpoint recipes and the tested version.
+Use [Caddy HTTP monitoring](targets/caddy.md) for one exact host on a named
+HTTPS site with one direct reverse proxy or direct static file serving.
+Caddy observes requests, errors, and average response time for that host.
+Collection UP indicates that StatLite can collect the metrics. The guide
+covers loopback admin and private Docker read-only endpoint setups.
 
 ## Scope boundaries
 
-Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 remains fully supported for application-owned instrumentation, explicit health reporting and control over collection. Existing v1 deployments can continue as configured. See the [Metrics v1 guides](integrate/).
-The [AdonisJS](integrate/node/adonisjs.md), [Javalin](integrate/java/javalin.md), and
-[TanStack Start](integrate/node/tanstack-start.md) recipes use application-owned
+Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 offers lightweight application-owned instrumentation, explicit health reporting and control over collection. See the [Metrics v1 guides](integrate/).
+The [AdonisJS](integrate/node/adonisjs.md), [Javalin](integrate/java/javalin.md),
+[TanStack Start](integrate/node/tanstack-start.md), and [Vue/Nuxt](integrate/node/vue-nuxt.md) recipes use application-owned
 Metrics v1 endpoints and are outside integration CI.
 
 StatLite does not currently provide a generic Prometheus target, arbitrary

@@ -4,7 +4,7 @@ Starter configurations and runnable demo apps for monitoring applications with
 StatLite. See [Configuration](../docs/configuration.md) for the full settings
 reference, [StatLite Metrics v1](../docs/statlite-metrics-v1.md) for the fixed
 JSON endpoint profile, and the [integration guides](../docs/integrate/) for
-FastAPI, Express, AdonisJS, TanStack Start, Django, Go `net/http`, and Gin
+FastAPI, Express, AdonisJS, TanStack Start, Vue/Nuxt, Django, Go `net/http`, and Gin
 application setup.
 
 ## Config files
@@ -33,6 +33,7 @@ go run ./cmd/statlite --config examples/actuator.yaml
 | [node-express-demo](node-express-demo/) | Runnable companion to the canonical [Express guide](../docs/integrate/node/express.md), with middleware and framework-level tests |
 | [adonisjs-demo](adonisjs-demo/) | Runnable companion to the [AdonisJS guide](../docs/integrate/node/adonisjs.md), with server middleware and a StatLite configuration |
 | [tanstack-start-demo](tanstack-start-demo/) | Runnable companion to the canonical [TanStack Start guide](../docs/integrate/node/tanstack-start.md), with a custom production server entry and a StatLite configuration |
+| [vue-nuxt-demo](vue-nuxt-demo/) | Persistent Nuxt 4 Node.js server with a Nitro Metrics v1 plugin and a StatLite configuration. [Vue/Nuxt guide](../docs/integrate/node/vue-nuxt.md) |
 | [python-django-demo](python-django-demo/) | Runnable companion to the canonical [Django guide](../docs/integrate/python/django.md), with middleware and framework-level tests |
 | [go-net-http-demo](go-net-http-demo/) | Runnable companion to the canonical [Go `net/http` guide](../docs/integrate/go/net-http.md), with standard-library middleware and tests |
 | [go-gin-demo](go-gin-demo/) | Runnable companion to the canonical [Gin guide](../docs/integrate/go/gin.md), with Gin middleware, recovery ordering, and tests |

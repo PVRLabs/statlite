@@ -105,8 +105,9 @@ StatLite has five supported target types:
   JDBC aggregate health. It uses the existing normalized concepts.
 
 * `caddy`: Caddy 2.11.4 built-in per-host HTTP duration counters for an explicit
-  named HTTPS site and one direct reverse proxy. It observes HTTP at the proxy
-  and provides no application health, resource, or lifecycle signals. See the
+  named HTTPS site with one direct reverse proxy or direct static file serving.
+  It observes HTTP at Caddy and provides no application health, resource, or
+  lifecycle signals. See the
   [Caddy target guide](targets/caddy.md) for the exact supported shape.
 
 Spring, Quarkus, Micronaut, and StatLite Metrics are application integrations.

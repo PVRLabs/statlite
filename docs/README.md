@@ -27,6 +27,7 @@
 - [Hono](targets/hono.md)
 - [AdonisJS (Metrics v1 recipe)](integrate/node/adonisjs.md)
 - [TanStack Start (Metrics v1 recipe)](integrate/node/tanstack-start.md)
+- [Vue/Nuxt (Metrics v1 recipe)](integrate/node/vue-nuxt.md)
 - [StatLite Metrics v1 endpoint contract](statlite-metrics-v1.md)
 - [Public integration testing](integration-testing.md)
 

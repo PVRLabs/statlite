@@ -7,7 +7,7 @@ operating a Prometheus server and Grafana stack.
 
 ## Choose an integration path
 
-Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 remains fully supported for application-owned instrumentation, explicit health reporting and control over collection. Existing v1 deployments can continue as configured.
+Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. Choose StatLite Metrics v1 for lightweight, application-owned instrumentation with fixed metrics, explicit health reporting and control over collection.
 
 Find exporter setup and target YAML in the [native support matrix](../integrations.md). For v1, choose a guide below to expose the application-owned JSON endpoint.
 
@@ -19,6 +19,7 @@ Find exporter setup and target YAML in the [native support matrix](../integratio
 | Express | [Express](node/express.md) | [Express demo](../../examples/node-express-demo/) |
 | AdonisJS | [AdonisJS](node/adonisjs.md) | [AdonisJS demo](../../examples/adonisjs-demo/) |
 | TanStack Start | [TanStack Start](node/tanstack-start.md) | [TanStack Start demo](../../examples/tanstack-start-demo/) |
+| Vue/Nuxt | [Vue/Nuxt](node/vue-nuxt.md) | [Vue/Nuxt demo](../../examples/vue-nuxt-demo/) |
 | Django | [Django](python/django.md) | [Django demo](../../examples/python-django-demo/) |
 | Go `net/http` | [Go `net/http`](go/net-http.md) | [Go net/http demo](../../examples/go-net-http-demo/) |
 | Gin | [Gin](go/gin.md) | [Go Gin demo](../../examples/go-gin-demo/) |
@@ -64,7 +65,7 @@ provides the closest useful, low-overhead value through
 | Integration | Memory value |
 | --- | --- |
 | FastAPI and Django | Current Python allocations traced by `tracemalloc` |
-| Express, AdonisJS, and TanStack Start | Current V8 heap used from `process.memoryUsage().heapUsed` |
+| Express, AdonisJS, TanStack Start, and Vue/Nuxt | Current V8 heap used from `process.memoryUsage().heapUsed` |
 | Go `net/http` and Gin | Current allocated Go heap from `runtime.MemStats.Alloc` |
 
 These values are runtime-managed application memory. They are not process RSS,
@@ -93,8 +94,12 @@ Framework guides use this sequence:
 5. Required and optional fields, including status semantics.
 6. StatLite YAML.
 7. Verification with `curl`, `statlite inspect`, and StatLite.
-8. Optional metrics and deployment caveats.
-9. Canonical references and criteria for possible future first-class support.
+8. A **Reading the dashboard** section with a representative screenshot and
+   an explanation of the status cards, charts, units, and integration limits.
+9. Optional metrics and deployment caveats.
+10. Instrumentation overhead with environment and methodology where comparable
+    measurements are available.
+11. Canonical references and criteria for possible future first-class support.
 
 The [v1 specification](../statlite-metrics-v1.md) remains authoritative for
 the wire contract. See [configuration](../configuration.md) for all StatLite
