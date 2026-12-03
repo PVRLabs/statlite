@@ -1,0 +1,16 @@
+# Integrate Node.js applications with StatLite
+
+| Framework | Integration guides | Runnable Metrics v1 example |
+| --- | --- | --- |
+| Express | [Native target](../../targets/express.md) · [Metrics v1](express.md) | [Express demo](../../../examples/node-express-demo/) |
+| Fastify | [Native target](../../targets/fastify.md) | — |
+| Hono | [Native target](../../targets/hono.md) | — |
+| AdonisJS | [Metrics v1](adonisjs.md) | [AdonisJS demo](../../../examples/adonisjs-demo/) |
+| TanStack Start | [Metrics v1](tanstack-start.md) | [TanStack Start demo](../../../examples/tanstack-start-demo/) |
+| Vue/Nuxt | [Metrics v1](vue-nuxt.md) | [Vue/Nuxt demo](../../../examples/vue-nuxt-demo/) |
+
+Each Metrics v1 recipe exposes `GET /statlite/metrics` using copyable code
+with no additional monitoring dependency. The metrics describe a single
+Node.js process.
+
+See the [integration index](../README.md) for other integrations.
