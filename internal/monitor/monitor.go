@@ -260,11 +260,6 @@ func (m *Monitor) PollNow(ctx context.Context) (*storage.Snapshot, error) {
 		return snapshot, collectErr
 	}
 
-	if result.TracksCounterContinuity {
-		// Anonymous run IDs also represent non-restart boundaries. Retain
-		// the process identity separately for the next live observation.
-		snapshot.Result.ProcessStartTime = result.ProcessStartTime
-	}
 	m.recordSuccess(result.PollFinishedAt, pollID, snapshot)
 	return snapshot, nil
 }

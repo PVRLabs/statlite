@@ -16,7 +16,7 @@ import (
 //go:embed schema.sql
 var schemaFS embed.FS
 
-const currentSchemaVersion = 2
+const currentSchemaVersion = 3
 
 type Store struct {
 	db     *sql.DB
@@ -100,7 +100,14 @@ func (s *Store) init(ctx context.Context) error {
 				return err
 			}
 		case 2:
-			return checkV2Columns(ctx, s.db)
+			if err := migrateV2ToV3(ctx, s.db); err != nil {
+				return err
+			}
+		case 3:
+			if err := checkV2Columns(ctx, s.db); err != nil {
+				return err
+			}
+			return checkV3Columns(ctx, s.db)
 		default:
 			return fmt.Errorf("unsupported sqlite schema version %d", schemaVersion)
 		}

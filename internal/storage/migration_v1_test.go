@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func createV1Database(t *testing.T, version int) string {
@@ -51,8 +52,8 @@ func TestOpenMigratesVersionedV1WithoutChangingHistory(t *testing.T) {
 	defer store.Close()
 
 	var version int
-	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 2 {
-		t.Fatalf("version = %d, error = %v; want 2", version, err)
+	if err := store.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != currentSchemaVersion {
+		t.Fatalf("version = %d, error = %v; want %d", version, err, currentSchemaVersion)
 	}
 	for _, check := range []struct {
 		query string
@@ -70,23 +71,34 @@ func TestOpenMigratesVersionedV1WithoutChangingHistory(t *testing.T) {
 			t.Fatalf("%s: got %d, error %v; want %d", check.query, got, err, check.want)
 		}
 	}
-	var targetType, appRunType, metricsSource sql.NullString
+	var targetType, appRunType, metricsSource, pollStart sql.NullString
 	if err := store.db.QueryRow(`
-SELECT targets.target_type, app_runs.target_type, polls.metrics_source
+SELECT targets.target_type, app_runs.target_type, polls.metrics_source, polls.process_start_time
 FROM targets JOIN app_runs ON app_runs.target_id = targets.id
 JOIN polls ON polls.app_run_id = app_runs.id
-WHERE polls.id = 23`).Scan(&targetType, &appRunType, &metricsSource); err != nil {
+WHERE polls.id = 23`).Scan(&targetType, &appRunType, &metricsSource, &pollStart); err != nil {
 		t.Fatal(err)
 	}
 	if targetType.Valid || appRunType.Valid || metricsSource.Valid {
 		t.Fatalf("historical provenance = %v/%v/%v; want all NULL", targetType, appRunType, metricsSource)
+	}
+	if pollStart.Valid {
+		t.Fatalf("historical poll start time = %v; want NULL", pollStart)
+	}
+	snapshot, err := store.LatestSnapshot(t.Context(), "first")
+	wantStart := time.Date(2026, time.August, 28, 0, 0, 0, 0, time.UTC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := snapshot.Result.ProcessStartTime; got == nil || !got.Equal(wantStart) {
+		t.Fatalf("historical process start time = %v, want %v", got, wantStart)
 	}
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
 	reopened, err := Open(context.Background(), path)
 	if err != nil {
-		t.Fatalf("reopen migrated v2: %v", err)
+		t.Fatalf("reopen migrated database: %v", err)
 	}
 	reopened.Close()
 }
@@ -144,9 +156,9 @@ func TestOpenRejectsIncompatibleUnversionedShape(t *testing.T) {
 	assertUnmigratedV1(t, path, 0)
 }
 
-func TestOpenRejectsFutureAndBrokenV2(t *testing.T) {
+func TestOpenRejectsFutureAndBrokenSchemas(t *testing.T) {
 	for _, tc := range []struct{ name, sql, want string }{
-		{"future", "PRAGMA user_version = 3", "newer than supported"},
+		{"future", "PRAGMA user_version = 4", "newer than supported"},
 		{"broken-v2", "PRAGMA user_version = 2", "targets.target_type is missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -7,7 +7,7 @@ general-purpose abstraction or migration system.
 ## Schema versioning
 
 StatLite uses SQLite `PRAGMA user_version` to record the schema version. The
-current schema version is **2**, and `currentSchemaVersion` in Go is the source
+current schema version is **3**, and `currentSchemaVersion` in Go is the source
 of truth for the version understood by the application.
 
 Version 0 identifies databases created before explicit schema versioning.
@@ -15,6 +15,11 @@ StatLite recognizes the known version 1 schema in those databases and migrates
 it directly to version 2. Version 1 databases follow the same migration.
 The migration adds nullable target and app-run type and poll source columns;
 existing rows keep unknown provenance as `NULL`.
+
+The version 2 to version 3 migration adds nullable `polls.process_start_time`.
+Snapshots use the observed poll timestamp when available and fall back to
+`app_runs.process_start_time`. Existing poll rows retain `NULL` in the new
+column.
 
 There is intentionally no general migration framework. The explicit version 1
 to version 2 transition validates the known legacy schema and relationships
@@ -50,7 +55,7 @@ for how this legacy data support is tracked.
 Timestamps used as logical identity may retain their established representation
 to preserve equality with existing rows. In particular,
 `app_runs.process_start_time` continues to use its legacy RFC3339Nano UTC
-representation.
+representation. The poll-level process start timestamp uses the same format.
 
 ## Future direction
 

@@ -109,9 +109,11 @@ SELECT
   p.health_status,
   p.db_health_status,
   p.error_summary,
-  p.metrics_source
+  p.metrics_source,
+  COALESCE(p.process_start_time, r.process_start_time)
 FROM polls p
 JOIN targets t ON t.id = p.target_id
+LEFT JOIN app_runs r ON r.id = p.app_run_id
 WHERE t.name = ?
 `+statusFilter+`
 ORDER BY p.started_at DESC, p.id DESC
@@ -121,7 +123,7 @@ LIMIT 1
 	var snapshot Snapshot
 	var appRunID sql.NullInt64
 	var startedAt, finishedAt string
-	var healthStatus, dbHealthStatus, errorSummary, metricsSource sql.NullString
+	var healthStatus, dbHealthStatus, errorSummary, metricsSource, processStartTime sql.NullString
 	if err := row.Scan(
 		&snapshot.PollID,
 		&snapshot.TargetID,
@@ -133,6 +135,7 @@ LIMIT 1
 		&dbHealthStatus,
 		&errorSummary,
 		&metricsSource,
+		&processStartTime,
 	); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, sql.ErrNoRows
@@ -173,12 +176,12 @@ LIMIT 1
 	if err := s.loadEvents(ctx, snapshot.PollID, &snapshot.Result); err != nil {
 		return nil, err
 	}
-	if snapshot.AppRunID != nil {
-		processStartTime, err := s.processStartTime(ctx, *snapshot.AppRunID)
+	if processStartTime.Valid {
+		parsed, err := parseStoredTime(processStartTime.String)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("parse snapshot process start time: %w", err)
 		}
-		snapshot.Result.ProcessStartTime = processStartTime
+		snapshot.Result.ProcessStartTime = &parsed
 	}
 
 	return &snapshot, nil
@@ -244,23 +247,6 @@ ORDER BY id
 		return fmt.Errorf("iterate collector events: %w", err)
 	}
 	return nil
-}
-
-func (s *Store) processStartTime(ctx context.Context, appRunID int64) (*time.Time, error) {
-	var value sql.NullString
-	if err := s.db.QueryRowContext(ctx, `
-SELECT process_start_time FROM app_runs WHERE id = ?
-`, appRunID).Scan(&value); err != nil {
-		return nil, fmt.Errorf("query app run process start time: %w", err)
-	}
-	if !value.Valid {
-		return nil, nil
-	}
-	parsed, err := parseStoredTime(value.String)
-	if err != nil {
-		return nil, fmt.Errorf("parse app run process start time: %w", err)
-	}
-	return &parsed, nil
 }
 
 func (s *Store) Events(ctx context.Context, targetName string, start, end time.Time, limit int) ([]Event, error) {

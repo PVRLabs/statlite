@@ -176,6 +176,10 @@ VALUES (?, NULL, ?, ?, ?)
 }
 
 func insertPoll(ctx context.Context, tx *sql.Tx, targetID int64, appRunID *int64, result *collector.CollectionResult, status, errorSummary string) (int64, error) {
+	var processStartTime any
+	if result.ProcessStartTime != nil {
+		processStartTime = formatIdentityTime(*result.ProcessStartTime)
+	}
 	insertResult, err := tx.ExecContext(ctx, `
 INSERT INTO polls (
   target_id,
@@ -186,10 +190,11 @@ INSERT INTO polls (
   health_status,
   db_health_status,
   error_summary,
-  metrics_source
+  metrics_source,
+  process_start_time
 )
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-`, targetID, nullableInt64(appRunID), formatSortableTime(result.PollStartedAt), formatSortableTime(result.PollFinishedAt), status, nullableString(result.HealthStatus), nullableString(result.DBHealthStatus), nullableString(errorSummary), nullableString(result.MetricsSource))
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`, targetID, nullableInt64(appRunID), formatSortableTime(result.PollStartedAt), formatSortableTime(result.PollFinishedAt), status, nullableString(result.HealthStatus), nullableString(result.DBHealthStatus), nullableString(errorSummary), nullableString(result.MetricsSource), processStartTime)
 	if err != nil {
 		return 0, fmt.Errorf("insert poll: %w", err)
 	}

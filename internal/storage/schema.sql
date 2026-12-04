@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS polls (
   db_health_status TEXT,
   error_summary TEXT,
   metrics_source TEXT,
+  process_start_time TEXT,
   FOREIGN KEY (target_id) REFERENCES targets(id),
   FOREIGN KEY (app_run_id) REFERENCES app_runs(id)
 );
