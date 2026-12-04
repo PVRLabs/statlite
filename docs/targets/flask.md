@@ -43,6 +43,10 @@ and process capabilities.
 
 ## Read the dashboard
 
+![StatLite dashboard showing Flask requests, HTTP errors, latency, and process CPU](../images/flask-dashboard.webp)
+
+The example shows traffic from one Flask process and a detected restart.
+
 | Signal | Availability |
 | --- | --- |
 | Requests, exact 404, 4xx, and 5xx | From completed response statuses |
