@@ -412,3 +412,30 @@ func hasSample(result *CollectionResult, key string) bool {
 	}
 	return false
 }
+
+func TestStatliteMetricsCollectorRecognizesOptionalIntegration(t *testing.T) {
+	for _, tc := range []struct {
+		name, field, want string
+	}{
+		{"recognized", `,"integration":"axum"`, "axum"},
+		{"self", `,"integration":"statlite-self-monitoring"`, "statlite-self-monitoring"},
+		{"absent", "", ""},
+		{"unknown", `,"integration":"https://example.com/"`, ""},
+		{"wrong type", `,"integration":{"name":"axum"}`, ""},
+		{"oversized", `,"integration":"` + strings.Repeat("a", 256) + `"`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := newStatliteMetricsServer(t, http.StatusOK, `{"schema":"statlite-metrics/v1","status":"UP","metrics":{"requests_total":3}`+tc.field+`}`)
+			defer server.Close()
+
+			c := NewStatliteMetricsCollector("app", newTestStatliteMetricsClient(t, server.URL))
+			result, err := c.Collect(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.MetricsV1Integration != tc.want || result.HealthStatus != "UP" || len(result.Samples) != 1 {
+				t.Fatalf("unexpected result: %+v", result)
+			}
+		})
+	}
+}

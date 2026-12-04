@@ -25,6 +25,7 @@ type StatliteMetricsClient struct {
 
 type StatliteMetricsResponse struct {
 	Schema         string                 `json:"schema"`
+	Integration    StatliteMetricsField   `json:"integration,omitempty"`
 	Status         string                 `json:"status"`
 	DatabaseStatus StatliteMetricsField   `json:"database_status,omitempty"`
 	StartedAt      StatliteMetricsField   `json:"started_at,omitempty"`

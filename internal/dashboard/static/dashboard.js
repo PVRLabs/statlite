@@ -54,6 +54,7 @@ function attachInteractions() {
 
   document.getElementById("target-select").addEventListener("change", (event) => {
     state.target = event.target.value;
+    renderIntegrationContext(event.target.selectedOptions?.[0]?.dataset.type);
     updateURL();
     refresh();
   });
@@ -414,7 +415,7 @@ function renderSummary(summary) {
   const monitor = summary.monitor || {};
   const selected = summary.selected_target || {};
   const targets = summary.targets || [];
-  renderTargetContext(targets, selected);
+  renderTargetContext(targets, selected, summary.metrics_v1_integration);
   renderFooterSummary(targets);
   renderApplicationStatus(targetPresentation({ latest, status: monitor, metadata: selected }));
   renderDatabaseHealth(result.db_health_status);
@@ -616,7 +617,7 @@ function renderRestart(summary) {
   }
 }
 
-function renderTargetContext(targets, selected) {
+function renderTargetContext(targets, selected, integration) {
   const select = document.getElementById("target-select");
   const name = selected.name || "Unavailable";
   const endpoint = selected.endpoint || "Endpoint unavailable";
@@ -632,12 +633,10 @@ function renderTargetContext(targets, selected) {
   document.getElementById("target-name").classList.toggle("hidden", multiple);
   document.getElementById("target-endpoint").textContent = endpoint;
   document.getElementById("target-endpoint").title = endpoint;
-  document.getElementById("target-type").textContent = selected.type || "target";
-  document.getElementById("target-type-help").textContent = targetTypeHelp(selected.type);
+  renderIntegrationContext(selected.type, integration);
   const targetTypeNote = document.getElementById("target-type-note");
   targetTypeNote.hidden = !["caddy", "traefik"].includes(String(selected.type || "").toLowerCase());
   targetTypeNote.textContent = targetTypeNote.hidden ? "" : "For deeper application metrics, you can configure a direct StatLite integration.";
-  document.getElementById("runtime-tooltip").textContent = runtimeHelp();
   select.classList.toggle("hidden", !multiple);
 
   if (!multiple) return;
@@ -648,6 +647,7 @@ function renderTargetContext(targets, selected) {
     const presentation = targetPresentation(target);
     const option = document.createElement("option");
     option.value = metadata.name || "";
+    option.dataset.type = metadata.type || "";
     option.selected = option.value === selected.name;
     option.textContent = (metadata.name || "Unnamed target") + "  " + presentation.selectorSuffix;
     select.appendChild(option);
@@ -868,30 +868,106 @@ function statusTone(value) {
   return "warn";
 }
 
+const docsBase = "https://github.com/PVRLabs/statlite/blob/main/docs/";
+const goHeap = "currently allocated Go heap";
+const pythonHeap = "current traced Python allocations";
+const v8Heap = "V8 heap used";
+const jvmHeap = "JVM heap used";
+const rustRSS = "resident set size (RSS) on Linux";
+
+const metricsV1Recipes = new Map([
+  ["fastapi", ["FastAPI", "integrate/python/fastapi.md", pythonHeap]],
+  ["django", ["Django", "integrate/python/django.md", pythonHeap]],
+  ["express", ["Express", "integrate/node/express.md", v8Heap]],
+  ["adonisjs", ["AdonisJS", "integrate/node/adonisjs.md", v8Heap]],
+  ["tanstack-start", ["TanStack Start", "integrate/node/tanstack-start.md", v8Heap]],
+  ["vue-nuxt", ["Vue/Nuxt", "integrate/node/vue-nuxt.md", v8Heap]],
+  ["net-http", ["Go net/http", "integrate/go/net-http.md", goHeap, true]],
+  ["gin", ["Gin", "integrate/go/gin.md", goHeap, true]],
+  ["axum", ["Axum", "integrate/rust/axum.md", rustRSS]],
+  ["actix-web", ["Actix Web", "integrate/rust/actix-web.md", rustRSS]],
+  ["javalin", ["Javalin", "integrate/java/javalin.md", jvmHeap]],
+  ["statlite-self-monitoring", ["StatLite self-monitoring", "configuration.md#statlite-self-monitoring", goHeap]]
+]);
+
+const nativeRuntime = new Map([
+  ["spring", ["Spring Boot", "percent", jvmHeap]],
+  ["quarkus", ["Quarkus", "percent", jvmHeap]],
+  ["micronaut", ["Micronaut", "percent", jvmHeap]],
+  ["django", ["Django", "cores", null]],
+  ["fastapi", ["FastAPI", "cores", null]],
+  ["flask", ["Flask", "cores", null]],
+  ["express", ["Express", "cores", v8Heap]],
+  ["fastify", ["Fastify", "cores", v8Heap]],
+  ["hono", ["Hono", "cores", v8Heap]],
+  ["caddy", ["Caddy"]],
+  ["traefik", ["Traefik"]]
+]);
+
+function renderIntegrationContext(type, integration) {
+  const key = String(type || "").toLowerCase();
+  const metricsV1 = key === "statlite-metrics";
+  const recipe = metricsV1 ? metricsV1Recipes.get(integration) : undefined;
+  const native = nativeRuntime.get(key);
+  let label = native?.[0] || type || "target";
+  let suffix = "";
+  let explanation = targetTypeHelp(key);
+  let runtime = runtimeHelp();
+  let guide = native ? "targets/" + key + ".md" : "";
+
+  if (metricsV1) {
+    label = "StatLite Metrics v1";
+    guide = "integrate/README.md";
+    if (recipe) {
+      const [framework, path, memory, estimatedCPU] = recipe;
+      label = framework;
+      suffix = " · Metrics v1";
+      explanation = integration === "statlite-self-monitoring"
+        ? "Monitors StatLite through its built-in Metrics v1 endpoint."
+        : "Collects metrics from " + framework + " through a StatLite Metrics v1 endpoint.";
+      runtime = (estimatedCPU ? "Estimated CPU" : "CPU") + " usage in cores. Memory is " + memory + ".";
+      guide = path;
+    }
+  } else if (native) {
+    const [, cpu, memory] = native;
+    runtime = !cpu ? "Process CPU and memory are unavailable."
+      : (cpu === "cores" ? "CPU usage in cores." : "CPU usage as a percentage.") +
+        (memory ? " Memory is " + memory + "." : " Runtime memory is unavailable.");
+  }
+
+  const link = document.getElementById("target-type-link");
+  link.textContent = label;
+  if (guide) link.setAttribute("href", docsBase + guide);
+  else link.removeAttribute("href");
+  document.getElementById("target-type-suffix").textContent = suffix;
+  document.getElementById("target-type-help").textContent = explanation;
+  document.getElementById("runtime-tooltip").textContent = runtime;
+}
+
 function targetTypeHelp(value) {
   switch (String(value || "").toLowerCase()) {
   case "spring":
-    return "Monitors a Spring Boot application through Actuator health and metrics endpoints.";
+    return "Collects Spring Boot metrics and health from Actuator.";
   case "caddy":
     return "Monitors HTTP requests for one exact host through Caddy. Response time is measured at Caddy; application health and resources are unavailable.";
   case "traefik":
     return "Monitors HTTP requests for one Traefik service. Response time is measured at Traefik. Backend health and resources are unavailable.";
   case "django":
-    return "Monitors a Django application through django-prometheus. Average latency requires a separate metrics listener.";
+    return "Collects Django metrics from its Prometheus exporter. Average latency requires a separate metrics listener.";
   case "hono":
-    return "Monitors requests recorded by @hono/prometheus in a single Node.js process.";
+    return "Collects request metrics from one Hono process.";
   case "fastify":
-    return "Monitors routes recorded by fastify-metrics. Unmatched URLs require exporter configuration.";
+    return "Collects Fastify route metrics. Unmatched URLs require exporter configuration.";
   case "express":
-    return "Monitors an Express application through express-prom-bundle.";
+    return "Collects Express metrics from its Prometheus exporter.";
   case "flask":
-    return "Monitors a Flask application through prometheus-flask-exporter. Average latency depends on the number and continuity of concrete path series.";
+    return "Collects Flask metrics from its Prometheus exporter.";
   case "fastapi":
-    return "Monitors a FastAPI application through its Instrumentator metrics endpoint. CPU and restart detection require process metrics.";
+    return "Collects FastAPI metrics from its Prometheus exporter. CPU and restart detection require process metrics.";
   case "quarkus":
-    return "Monitors a Quarkus application through its metrics endpoint; SmallRye Health is used when available.";
+    return "Collects Quarkus metrics and reports application health when available.";
   case "micronaut":
-    return "Monitors a Micronaut application through its metrics endpoint; management health is used when available.";
+    return "Collects Micronaut metrics and reports application health when available.";
   case "statlite-metrics":
     return "Monitors an app that exposes metrics in StatLite’s standard format.";
   default:

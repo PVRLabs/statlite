@@ -9,7 +9,7 @@ afterEach(resetDashboardState);
 test("targetTypeHelp describes the Spring Actuator integration", () => {
   assert.equal(
     dashboard.targetTypeHelp("spring"),
-    "Monitors a Spring Boot application through Actuator health and metrics endpoints."
+    "Collects Spring Boot metrics and health from Actuator."
   );
 });
 
@@ -23,14 +23,14 @@ test("targetTypeHelp describes the StatLite Metrics application format", () => {
 test("targetTypeHelp describes the Quarkus metrics endpoint", () => {
   assert.equal(
     dashboard.targetTypeHelp("quarkus"),
-    "Monitors a Quarkus application through its metrics endpoint; SmallRye Health is used when available."
+    "Collects Quarkus metrics and reports application health when available."
   );
 });
 
 test("targetTypeHelp describes the Micronaut metrics endpoint and optional health", () => {
   assert.equal(
     dashboard.targetTypeHelp("micronaut"),
-    "Monitors a Micronaut application through its metrics endpoint; management health is used when available."
+    "Collects Micronaut metrics and reports application health when available."
   );
 });
 
@@ -1017,6 +1017,8 @@ function dashboardDocument(attentionEnabled = true) {
       toggle(name, active) { this.toggles[name] = active; }
     },
     setAttribute(name, value) { this.attributes[name] = value; },
+    removeAttribute(name) { delete this.attributes[name]; },
+    dataset: {},
     appendChild(child) { this.children.push(child); },
     querySelectorAll() { return []; }
   });
@@ -1188,6 +1190,55 @@ test("Traefik reports service collection status and leaves backend restart unava
     assert.match(document.getElementById("app-status").innerHTML, />UP</);
     assert.match(document.getElementById("app-status").attributes["aria-label"], /Collection status: UP.*Backend health is unavailable/);
     assert.equal(document.getElementById("restart-detected").textContent, "Unavailable");
+  } finally {
+    global.document = originalDocument;
+  }
+});
+
+test("selected integration help updates across recipes, native targets, and generic fallbacks", () => {
+  const originalDocument = global.document;
+  const document = dashboardDocument();
+  global.document = document;
+  const recipe = { name: "app", type: "statlite-metrics" };
+  const native = { name: "native", type: "express" };
+  const targets = [{ metadata: recipe }, { metadata: native }];
+
+  try {
+    const link = document.getElementById("target-type-link");
+    const suffix = document.getElementById("target-type-suffix");
+    const help = document.getElementById("target-type-help");
+    const runtime = document.getElementById("runtime-tooltip");
+    const assertGuide = (name, path, expectedSuffix = "") => {
+      assert.equal(link.textContent, name);
+      assert.equal(link.attributes.href, "https://github.com/PVRLabs/statlite/blob/main/docs/" + path);
+      assert.equal(suffix.textContent, expectedSuffix);
+    };
+
+    for (const [id, name, path, measurement] of [
+      ["axum", "Axum", "rust/axum.md", "CPU usage in cores. Memory is resident set size (RSS) on Linux."],
+      ["actix-web", "Actix Web", "rust/actix-web.md", "CPU usage in cores. Memory is resident set size (RSS) on Linux."],
+      ["express", "Express", "node/express.md", "CPU usage in cores. Memory is V8 heap used."],
+      ["gin", "Gin", "go/gin.md", "Estimated CPU usage in cores. Memory is currently allocated Go heap."]
+    ]) {
+      dashboard.renderSummary({ targets, selected_target: recipe, metrics_v1_integration: id });
+      assertGuide(name, "integrate/" + path, " · Metrics v1");
+      assert.equal(help.textContent, "Collects metrics from " + name + " through a StatLite Metrics v1 endpoint.");
+      assert.equal(runtime.textContent, measurement);
+    }
+
+    dashboard.renderSummary({ targets, selected_target: native, metrics_v1_integration: "axum" });
+    assertGuide("Express", "targets/express.md");
+    assert.match(help.textContent, /Prometheus exporter/);
+    assert.equal(runtime.textContent, "CPU usage in cores. Memory is V8 heap used.");
+
+    for (const id of [undefined, "https://example.com/", "__proto__"]) {
+      dashboard.renderSummary({ targets, selected_target: recipe, metrics_v1_integration: id });
+      assertGuide("StatLite Metrics v1", "integrate/README.md");
+      assert.equal(runtime.textContent, dashboard.runtimeHelp());
+    }
+
+    dashboard.renderSummary({ targets, selected_target: {} });
+    assert.equal(link.attributes.href, undefined);
   } finally {
     global.document = originalDocument;
   }

@@ -55,6 +55,7 @@ func (c *StatliteMetricsCollector) Collect(ctx context.Context) (*CollectionResu
 		return result, fmt.Errorf("fetching statlite metrics: %w", err)
 	}
 
+	result.MetricsV1Integration = knownMetricsV1Integration(response.Integration)
 	result.HealthStatus = response.Status
 	collectStatliteMetricsDatabaseStatus(result, response.DatabaseStatus)
 	collectStatliteMetricsStartTime(result, response.StartedAt)
@@ -62,6 +63,25 @@ func (c *StatliteMetricsCollector) Collect(ctx context.Context) (*CollectionResu
 		collectStatliteMetricsSamples(result, response.Metrics)
 	}
 	return result, nil
+}
+
+// The identifiers match the producers documented in docs/integrate/README.md.
+func knownMetricsV1Integration(field StatliteMetricsField) string {
+	// Even with every character escaped, the documented IDs fit this bound.
+	if len(field.raw) > 6*len("statlite-self-monitoring")+2 {
+		return ""
+	}
+	var id string
+	if json.Unmarshal(field.raw, &id) != nil {
+		return ""
+	}
+	switch id {
+	case "fastapi", "django", "express", "adonisjs", "tanstack-start", "vue-nuxt",
+		"net-http", "gin", "axum", "actix-web", "javalin", "statlite-self-monitoring":
+		return id
+	default:
+		return ""
+	}
 }
 
 func collectStatliteMetricsDatabaseStatus(result *CollectionResult, field StatliteMetricsField) {

@@ -75,7 +75,11 @@ optional. `status` is application-defined; v1 does not impose a status enum.
 detection.
 
 The optional `integration` field is an additive v1 extension and does not
-change the `schema` value. Consumers that do not use it can safely ignore it.
+change the `schema` value. For the documented recipes, the dashboard assumes
+recipe version 1. Missing, malformed, or unrecognized identifiers leave the
+dashboard on generic Metrics v1 help. The identifier is descriptive and does
+not change the target type or establish the provenance of historical samples.
+Consumers that do not use the field can safely ignore it.
 
 The required `status` field is the producer's application-level operational
 assertion for this profile. It is not proof that every dependency is healthy.
@@ -102,7 +106,7 @@ copyable implementations, runnable examples, and setup instructions.
 | Field | Type | Unit | Optional | Semantics |
 |---|---|---|---|---|
 | `schema` | string | N/A | No | Must be `statlite-metrics/v1`. |
-| `integration` | string | N/A | Yes | Non-empty identifier for the documented producer implementation family, such as `express`, `django`, `fastapi`, or `statlite-self-monitoring`. It is informational provenance for troubleshooting, not runtime detection or an authenticated assertion. StatLite currently ignores it and it does not affect collection semantics. |
+| `integration` | string | N/A | Yes | Non-empty identifier for the documented producer implementation family, such as `express`, `django`, `fastapi`, or `statlite-self-monitoring`. It is informational provenance for troubleshooting, not runtime detection or an authenticated assertion. The internal dashboard uses recognized identifiers from the latest poll to show the framework name linked to its public recipe guide and explain its runtime measurements. It does not affect collection semantics. |
 | `status` | string | N/A | No | Non-empty application health/status text. |
 | `database_status` | string | N/A | Yes | Non-empty status text for an application database dependency when the producer can safely determine it. StatLite self-monitoring emits `UP` or `DOWN` from a cached SQLite `PingContext` check, refreshed on startup and every 60 seconds; a closed local store reports `DOWN` immediately. |
 | `started_at` | string | RFC 3339 timestamp | Yes | Process start time; recommended for restart detection. |

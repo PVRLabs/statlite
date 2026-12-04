@@ -260,6 +260,9 @@ func (m *Monitor) PollNow(ctx context.Context) (*storage.Snapshot, error) {
 		return snapshot, collectErr
 	}
 
+	if snapshot.PollID == pollID {
+		snapshot.Result.MetricsV1Integration = result.MetricsV1Integration
+	}
 	m.recordSuccess(result.PollFinishedAt, pollID, snapshot)
 	return snapshot, nil
 }

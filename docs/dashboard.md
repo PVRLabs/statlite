@@ -3,6 +3,10 @@
 Charts show the selected target and time range. What a target reports depends
 on its [integration](integrations.md) and configuration.
 
+The framework name beside the selected target opens its StatLite guide in a
+new tab. A Metrics v1 recipe adds a plain-text suffix. When the producer is
+unrecognized, the StatLite Metrics v1 label links to the integration index.
+
 ## Polls, time ranges, and missing data
 
 StatLite collects measurements at the target's configured polling interval.

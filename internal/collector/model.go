@@ -28,6 +28,7 @@ type CollectionResult struct {
 	CounterContinuityBreak bool             `json:"-"`
 	TargetName             string           `json:"target_name"`
 	MetricsSource          string           `json:"-"`
+	MetricsV1Integration   string           `json:"-"`
 	PollStartedAt          time.Time        `json:"poll_started_at"`
 	PollFinishedAt         time.Time        `json:"poll_finished_at"`
 	HealthStatus           string           `json:"health_status,omitempty"`

@@ -29,9 +29,10 @@ type SummaryResponse struct {
 	// LatestRestart is the newest restart_detected timestamp in the selected
 	// dashboard range (same range query params as series/events). Kept separate
 	// from /api/events so the Recent events LIMIT does not hide restarts.
-	LatestRestart       *time.Time `json:"latest_restart,omitempty"`
-	LatestRestartStatus string     `json:"latest_restart_status"`
-	Now                 time.Time  `json:"now"`
+	LatestRestart        *time.Time `json:"latest_restart,omitempty"`
+	LatestRestartStatus  string     `json:"latest_restart_status"`
+	MetricsV1Integration string     `json:"metrics_v1_integration,omitempty"`
+	Now                  time.Time  `json:"now"`
 }
 
 func (s *Server) handleDebugPollNow(w http.ResponseWriter, r *http.Request) {
@@ -65,13 +66,17 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	target := s.selectedTarget(r)
+	latest := target.Monitor.LatestSnapshot()
 	resp := SummaryResponse{
 		Targets:             s.manager.Summaries(),
 		SelectedTarget:      target.Metadata,
 		Monitor:             target.Monitor.Status(),
-		Latest:              target.Monitor.LatestSnapshot(),
+		Latest:              latest,
 		LatestRestartStatus: restartStatusNone,
 		Now:                 s.now(),
+	}
+	if target.Metadata.Type == config.TargetTypeStatliteMetrics && latest != nil {
+		resp.MetricsV1Integration = latest.Result.MetricsV1Integration
 	}
 	// Restart history is optional enrichment. Preserve the core in-memory
 	// summary when range parsing or its storage lookup fails, and report why the

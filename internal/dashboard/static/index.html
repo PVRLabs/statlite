@@ -102,12 +102,15 @@ main {
 .footer-separator {
   color: var(--panel-border);
 }
-.site-footer a {
+.site-footer a,
+.target-type a[href] {
   color: var(--muted);
   text-decoration: none;
 }
 .site-footer a:hover,
-.site-footer a:focus-visible {
+.site-footer a:focus-visible,
+.target-type a[href]:hover,
+.target-type a[href]:focus-visible {
   color: var(--pvr-green);
   text-decoration: underline;
 }
@@ -145,7 +148,6 @@ main {
 .target-type {
   color: var(--muted);
   font-weight: 700;
-  text-transform: uppercase;
 }
 .target-type-wrap,
 .label-help {
@@ -613,7 +615,7 @@ pre {
     </span>
     <span id="target-endpoint" class="target-endpoint">...</span>
     <span class="target-type-wrap">
-      <span id="target-type" class="target-type">...</span>
+      <span class="target-type"><a id="target-type-link" target="_blank" rel="noopener noreferrer">...</a><span id="target-type-suffix"></span></span>
       <button type="button" class="help" aria-label="Target type help" aria-describedby="target-type-tooltip" aria-expanded="false">i</button>
       <span id="target-type-tooltip" class="tooltip right" role="tooltip"><span id="target-type-help">Monitored through this collector type.</span><span id="target-type-note" hidden></span></span>
     </span>
@@ -647,7 +649,7 @@ pre {
     </div>
     </div>
     <div id="process-section" class="chart">
-      <div class="chart-head"><h2 id="process-heading" class="label-help">Process runtime <button type="button" class="help" aria-label="Runtime help" aria-expanded="false">i</button><span id="runtime-tooltip" class="tooltip" role="tooltip">CPU usage and runtime memory reported by the target. Their exact measurements depend on the integration and may differ from OS process CPU and total process memory.</span></h2></div>
+      <div class="chart-head"><h2 id="process-heading" class="label-help">Process runtime <button type="button" class="help" aria-label="Runtime help" aria-describedby="runtime-tooltip" aria-expanded="false">i</button><span id="runtime-tooltip" class="tooltip" role="tooltip">CPU usage and runtime memory reported by the target. Their exact measurements depend on the integration and may differ from OS process CPU and total process memory.</span></h2></div>
       <div class="canvas-wrap"><canvas id="runtime-chart"></canvas></div>
       <div id="runtime-note" class="note" role="status"></div>
     </div>
