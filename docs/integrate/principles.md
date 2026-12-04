@@ -21,8 +21,16 @@ In particular:
 - A response should not be classified when the framework or runtime no longer
   exposes its status reliably.
 - Process-local counters must not be presented as application-wide counters.
-- A convenient measurement must not replace a semantically different one,
-  such as process RSS in place of runtime-managed heap.
+- Report one useful, low-overhead process memory measurement in bytes.
+  Prefer runtime-provided heap or allocation statistics where readily
+  available. Native applications such as Rust, C, and C++ can use different
+  allocators and lack a standardized runtime heap statistics API. On Linux,
+  process resident set size (RSS) is inexpensive to read from procfs during
+  scrapes. It provides a useful memory trend on small VPSs without
+  allocator-specific instrumentation or additional dependencies.
+- Document each integration’s memory measurement and keep its meaning
+  consistent within a target. Use it to monitor trends over time. Comparisons
+  across runtimes require measurements with equivalent scope.
 
 ## Keep host collection with the host observer
 

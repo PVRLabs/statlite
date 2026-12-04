@@ -164,7 +164,7 @@ The complete point fields are:
 | `avg_latency_ms` | Arithmetic mean request latency in milliseconds, weighted by requests whose request and duration counter baselines match. |
 | `latency_requests` | Number of requests contributing to `avg_latency_ms`; it may be lower than `requests`. |
 | `process_cpu_cores` | Legacy field: mean of available process CPU samples without unit conversion. StatLite Metrics v1 sources report logical CPU equivalents, possibly above 1; JVM adapters report ratios in `[0, 1]` despite this field name. Mixed historical units are not separated. Existing values are preserved for API v1 compatibility. |
-| `runtime_memory_bytes` | Mean of available runtime-managed memory samples in bytes. Its meaning depends on the integration/runtime; it is not whole-process RSS or a cross-runtime comparable value. |
+| `runtime_memory_bytes` | Mean of available process memory samples in bytes. The integration defines the measurement, such as managed heap, traced allocations, or Linux process RSS. |
 | `host_cpu_usage` | Mean of available host CPU usage fractions in `[0, 1]`. |
 | `host_memory_usage` | Mean of per-poll host memory usage fractions in `[0, 1]`, derived from valid used/total pairs. |
 | `host_disk_usage` | Mean of per-poll host disk usage fractions in `[0, 1]`, derived from valid used/total pairs. |

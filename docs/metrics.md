@@ -32,7 +32,7 @@ sample can lack a unit. Missing observations are unavailable, not zero.
 | `http_request_time_total_seconds` | counter | `seconds` | Cumulative request duration; paired request-count deltas yield average latency. This is not elapsed wall time or a maximum latency. |
 | `process_cpu_usage` | gauge | `ratio` for JVM adapters; `cores` for v1, FastAPI, Django, Flask, Express, Fastify, and Hono | Process CPU consumption. The unit depends on the source; see CPU interpretation below. |
 | `jvm_heap_used_bytes` | gauge | `bytes` | JVM heap currently used, summed over heap pools; helps track heap pressure and growth. |
-| `runtime_heap_used_bytes` | gauge | `bytes` | Producer-defined runtime-managed memory currently used; helps track memory trends within the same runtime and instrumentation. |
+| `runtime_heap_used_bytes` | gauge | `bytes` | Producer-defined current process memory, such as managed heap, traced allocations, or RSS. Use it to track trends within one integration. |
 | `process_start_time` | gauge | `unix_seconds` | Process start as Unix seconds, potentially fractional; also sets process-start metadata used to identify restarts. |
 | `process_uptime` | gauge | `seconds` | Process uptime where supplied; a decrease is a restart-detection signal. It is stored but is not a chart series. |
 | `host_cpu_usage` | gauge | `ratio` | Fraction of visible host CPU capacity in `[0, 1]`; helps identify host CPU pressure. |
@@ -152,11 +152,17 @@ The derived `heap_used_bytes` series prefers a gauge named
 `jvm_heap_used_bytes` gauge. The public API names this value
 `runtime_memory_bytes`. It does not add the two samples together.
 
-For JVM adapters this is heap used. For Go producers it can be allocated Go
-heap; Node and Python producers have their own documented runtime measurements.
-These measurements are useful for trends within a consistent setup. They do
-not measure whole-process RSS, memory limits, maximum heap size, or comparable
-cross-runtime memory consumption.
+| Integration | Process memory measurement |
+| --- | --- |
+| Java | JVM heap used |
+| Node.js | V8 heap used |
+| Python | Traced Python allocations, where available |
+| Go | Current allocated Go heap |
+| Linux Axum and Actix Web Metrics v1 | Process RSS from Linux `VmRSS` |
+
+These measurements describe trends within a consistent setup. Their different
+scopes make their values unsuitable for comparing memory consumption across
+runtimes. Keep the measurement consistent when reconfiguring a target.
 
 Host memory and disk values describe the execution environment and filesystem
 visible to the source. Containers can expose a different scope from the physical

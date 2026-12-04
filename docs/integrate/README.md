@@ -11,6 +11,9 @@ Start with the native target for a supported framework. StatLite polls its expor
 
 Find exporter setup and target YAML in the [native support matrix](../integrations.md). For v1, choose a guide below to expose the application-owned JSON endpoint.
 
+For StatLite-only Rust deployments, start with Metrics v1. Native Prometheus
+targets for Axum and Actix Web are planned.
+
 ## Framework guides
 
 | Framework | Guide | Runnable example |
@@ -23,6 +26,8 @@ Find exporter setup and target YAML in the [native support matrix](../integratio
 | Django | [Django](python/django.md) | [Django demo](../../examples/python-django-demo/) |
 | Go `net/http` | [Go `net/http`](go/net-http.md) | [Go net/http demo](../../examples/go-net-http-demo/) |
 | Gin | [Gin](go/gin.md) | [Go Gin demo](../../examples/go-gin-demo/) |
+| Axum | [Axum](rust/axum.md) | [Rust demo](../../examples/rust-metrics-demo/) |
+| Actix Web | [Actix Web](rust/actix-web.md) | [Rust demo](../../examples/rust-metrics-demo/) |
 
 These guides use `type: statlite-metrics`. The stable guide locations are suitable for linking
 from configuration tools. Each guide uses the conventional `/statlite/metrics`
@@ -33,16 +38,18 @@ endpoint and requires an application setup step.
 The guides above show the complete helper and application registration. The
 linked demos include runnable source and verification steps. You copy the
 helper into your own source tree and can inspect, modify, test, and review it with your usual tools.
-None requires a StatLite SDK/package or an additional third-party monitoring
-runtime dependency: they use the application's framework and standard runtime
-APIs. FastAPI's helper itself uses only Python's standard library, and Go
-`net/http` uses only Go's standard library.
+The helpers use the application's framework and runtime APIs without a
+StatLite SDK or exporter library. The Rust recipes use `serde_json` and `time`
+for JSON and RFC 3339 formatting. FastAPI and Go `net/http` helpers use only
+their respective standard libraries.
 
 These helpers make no outbound network requests, send no telemetry to PVR Labs
 or another external service, and perform no database I/O during snapshot
 collection. Your own StatLite instance pulls JSON from the application endpoint.
-The response exposes aggregate traffic, error and duration metrics, CPU and
-runtime memory, uptime, start time, status, and schema/integration identifiers.
+The response exposes aggregate traffic, errors, duration, start time, status,
+and schema/integration identifiers. Runtime capabilities such as process CPU,
+memory and uptime vary by recipe. The Rust recipes provide HTTP metrics,
+process identity, and process CPU and RSS on Linux.
 It contains no request/response bodies, headers, URL lists, or user identifiers.
 These claims describe the supplied helpers, not arbitrary v1 producers or
 application middleware you add around them.
@@ -58,7 +65,7 @@ adds CPU and memory overhead; no added package does not mean no runtime cost.
 
 ## Memory reported by each integration
 
-The dashboard presents one normalized application-memory series. Each runtime
+The dashboard presents one normalized process memory series. Each runtime
 provides the closest useful, low-overhead value through
 `runtime_heap_used_bytes`:
 
@@ -67,11 +74,12 @@ provides the closest useful, low-overhead value through
 | FastAPI and Django | Current Python allocations traced by `tracemalloc` |
 | Express, AdonisJS, TanStack Start, and Vue/Nuxt | Current V8 heap used from `process.memoryUsage().heapUsed` |
 | Go `net/http` and Gin | Current allocated Go heap from `runtime.MemStats.Alloc` |
+| Axum and Actix Web on Linux | Process RSS from `/proc/self/status` |
+| Spring Boot, Quarkus, and Micronaut | JVM heap used |
+| StatLite self-monitoring | Current allocated Go heap |
 
-These values are runtime-managed application memory. They are not process RSS,
-container memory, memory limits, or maximum heap values. First-class Spring
-Boot and Quarkus integrations report JVM heap used. StatLite self-monitoring
-reports current allocated Go heap with the same meaning as the Go helpers.
+These process measurements have integration-specific scopes. Compare trends
+within a consistent setup.
 
 Application integrations should focus on application and runtime signals they
 can measure reliably. On a collocated VPS, the StatLite self target supplies

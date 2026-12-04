@@ -114,7 +114,7 @@ copyable implementations, runnable examples, and setup instructions.
 | `metrics.request_duration_seconds_total` | number | seconds | Yes | Monotonic total request duration. |
 | `metrics.request_duration_seconds_max` | number | seconds | Yes | Compatibility field. StatLite accepts and ignores this value; it is not normalized, persisted, displayed, or used for dashboard calculations. Producers may continue sending it during v1. |
 | `metrics.process_cpu_usage` | number | CPU cores | Yes | Process CPU consumption expressed as CPU cores; it may exceed `1.0`. |
-| `metrics.runtime_heap_used_bytes` | number | bytes | Yes | Memory currently managed by the language runtime, not total process RSS and not a maximum-memory value. |
+| `metrics.runtime_heap_used_bytes` | number | bytes | Yes | Current application process memory. The producer documents the measurement, such as managed heap, traced allocations, or resident set size (RSS). |
 | `metrics.uptime_seconds` | number | seconds | Yes | Process uptime. StatLite persists this as the internal `process_uptime` restart-detection signal; it is not a dashboard time-series metric. |
 | `metrics.host_cpu_usage` | number | ratio | Yes | Current host CPU use as a fraction of visible capacity in `[0.0, 1.0]`. |
 | `metrics.host_memory_used_bytes` | number | bytes | Yes | Used memory visible to the producer. Must not exceed `host_memory_total_bytes` when both are present. |
@@ -134,6 +134,12 @@ counter deltas when querying history and does not display negative deltas.
 `process_cpu_usage`, `runtime_heap_used_bytes`, `uptime_seconds`, and all host
 fields are gauges. Their values describe the current observation of the
 process or execution environment rather than a cumulative total.
+
+Each producer should report one useful process memory measurement, in bytes,
+and keep its meaning consistent for a target. The compatibility field name
+`runtime_heap_used_bytes` also carries process RSS for the Linux Axum and
+Actix Web recipes. Values describe the individual process. Container or host
+memory, limits, and maximums use different scopes or meanings.
 
 StatLite accepts `request_duration_seconds_max` for v1 producer compatibility,
 but currently ignores it. It is not part of StatLite's normalized or dashboard

@@ -93,6 +93,18 @@ Caddy observes requests, errors, and average response time for that host.
 Collection UP indicates that StatLite can collect the metrics. The guide
 covers loopback admin and private Docker read-only endpoint setups.
 
+## Rust
+
+| Framework | Available recipe | Native Prometheus target |
+| --- | --- | --- |
+| Axum | [Metrics v1](integrate/rust/axum.md) | Planned |
+| Actix Web | [Metrics v1](integrate/rust/actix-web.md) | Planned |
+
+Start with Metrics v1 for StatLite-only Rust deployments. Both recipes use
+`type: statlite-metrics` and provide aggregate HTTP metrics, application-owned
+status, and process restart identity. On Linux they also report process CPU
+and RSS.
+
 ## Scope boundaries
 
 Start with the native target for a supported framework. StatLite polls its exporter directly without a Prometheus server or StatLite SDK. StatLite Metrics v1 offers lightweight application-owned instrumentation, explicit health reporting and control over collection. See the [Metrics v1 guides](integrate/).
