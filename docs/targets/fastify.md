@@ -63,6 +63,13 @@ persists and the HTTP charts describe registered-route traffic.
 
 ## Read the dashboard
 
+![StatLite dashboard showing Fastify requests, HTTP errors, average response time, V8 heap used, and process CPU](../images/fastify-dashboard.webp)
+
+The screenshot shows StatLite scraping `/metrics` from a single Fastify
+process configured as above. The demo sends successful, slow, and CPU-heavy
+requests alongside unmatched routes, HTTP 400s, and HTTP 500s. The error
+chart includes exact 404s in the 4xx total.
+
 The configured recipe provides eight signals in one process.
 
 - Requests, exact 404s, 4xx, and 5xx. An explicit HTTP 500 or an unhandled
