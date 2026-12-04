@@ -102,17 +102,24 @@ main {
 .footer-separator {
   color: var(--panel-border);
 }
-.site-footer a,
-.target-type a[href] {
+.site-footer a {
   color: var(--muted);
   text-decoration: none;
+}
+.target-type a[href] {
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 70%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 .site-footer a:hover,
 .site-footer a:focus-visible,
 .target-type a[href]:hover,
 .target-type a[href]:focus-visible {
   color: var(--pvr-green);
-  text-decoration: underline;
+  text-decoration-line: underline;
+  text-decoration-color: currentColor;
 }
 .target-context {
   display: flex;
