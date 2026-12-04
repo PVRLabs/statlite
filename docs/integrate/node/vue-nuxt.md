@@ -101,25 +101,18 @@ verified on the tested stack.
 | Median idle RSS across trials | 78.4–79.1 MiB | 78.9–79.4 MiB |
 | Median loaded RSS across trials | 83.5–83.7 MiB | 83.7–83.9 MiB |
 | Process CPU per 320 requests | 0.50–0.52 s | 0.53–0.56 s |
-| p95 request latency | 14.62–16.77 ms | 16.50–17.65 ms |
 | Short throughput run | 515–591 requests/s | 402–589 requests/s |
 
 The JSON payload was about 370 bytes, with trial median scrape times of
-0.79–1.06 ms. Additional deployed files totaled
-about 2.3 KB excluding source maps. These are observations from a
-single-vCPU, 512 MiB Linux VM with no swap. Measurements vary with the
-application, workload and deployment. [Measurement methodology](#measurement-methodology)
+0.79–1.06 ms. Additional deployed files totaled about 2.3 KB excluding source
+maps.
 
-### Measurement methodology
-
-The feasibility experiment compared two production builds of the same app,
-with identical runtime pins and routes. Three alternating trials per build
-used 64 warm-up requests and a four-second workload of 320 requests equally
-split across SSR, API, warmed cache and static assets at concurrency four.
-The fixed workload provided request latency samples, followed by a separate
-400-request throughput run at concurrency four. RSS and user plus system
-CPU were read from Linux `/proc`. Scrape measurements ran separately. Deployment size compares
-regular files in the built output, excluding source maps for the figure shown.
+> The comparison used three trials per production build on a single-vCPU,
+> 512 MiB Linux VM with no swap. The memory and CPU figures used a paced
+> 320-request workload over four seconds at concurrency four, covering SSR,
+> API, warmed cache and static assets.
+> Throughput came from a separate 400-request run with four concurrent
+> clients. Scrapes were timed separately.
 
 ## Monitor a static Vue or Nuxt site
 

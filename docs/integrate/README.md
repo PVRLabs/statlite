@@ -97,8 +97,9 @@ Framework guides use this sequence:
 8. A **Reading the dashboard** section with a representative screenshot and
    an explanation of the status cards, charts, units, and integration limits.
 9. Optional metrics and deployment caveats.
-10. Instrumentation overhead with environment and methodology where comparable
-    measurements are available.
+10. A short **Instrumentation overhead** section where comparable measurements
+    are available. Include a brief note on the test environment and workload.
+    Omit pooled request latency percentiles from short, mixed-route trials.
 11. Canonical references and criteria for possible future first-class support.
 
 The [v1 specification](../statlite-metrics-v1.md) remains authoritative for

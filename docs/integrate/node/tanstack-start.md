@@ -221,26 +221,18 @@ regardless of how many routes the application serves.
 | Median idle RSS across trials | 71.0–72.1 MiB | 71.8–72.1 MiB |
 | Median loaded RSS across trials | 76.0–78.4 MiB | 75.9–76.5 MiB |
 | Process CPU per 320 requests | 0.40–0.42 s | 0.44 s |
-| p95 request latency | 8.59–8.80 ms | 9.29–9.92 ms |
 | Short throughput run | 867–899 requests/s | 734–910 requests/s |
 
 The deployed build grew by 1,641 bytes excluding source maps. Metrics
 responses were 376–378 bytes, and trial median loopback scrape times were
-0.41–0.51 ms. Throughput varied across the short trials. These observations
-apply to the demo and workload below.
+0.41–0.51 ms. Throughput varied across the short trials.
 
-### Measurement methodology
-
-The comparison used the versions listed above on a single-vCPU, 512 MiB
-Linux x86-64 VM with no swap. The baseline used a pass-through Start entry
-with the same production routes and dependency lockfile. Three paired
-trials alternated run order. Each process served 64 warm-up requests,
-followed by 320 requests split equally between the SSR page and a successful
-server route over four seconds at concurrency four. RSS and process CPU
-came from Linux `/proc`. A separate 400-request burst at the same concurrency
-measured throughput. After the application workload finished, ten sequential
-scrapes of the instrumented build measured response-body size and loopback
-request time. The application workload ran without concurrent scrapes.
+> The comparison used three trials per production build on a single-vCPU,
+> 512 MiB Linux VM with no swap. The memory and CPU figures used a paced
+> 320-request workload over four seconds at concurrency four, split between
+> the SSR page and a server route.
+> Throughput came from a separate 400-request run with four concurrent
+> clients. Scrapes were timed separately.
 
 ## Deployment limits
 
