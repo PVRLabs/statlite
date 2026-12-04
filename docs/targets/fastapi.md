@@ -54,6 +54,14 @@ YAML.
 
 ## Read the dashboard
 
+![StatLite dashboard showing FastAPI request counts, exact HTTP errors, average response time, and process CPU](../images/fastapi-dashboard.webp)
+
+The screenshot shows the native `fastapi` target scraping Instrumentator's
+`/metrics` endpoint on a single Uvicorn worker with exact statuses enabled.
+If your app already exposes Instrumentator metrics, StatLite can scrape that
+endpoint directly. The HTTP error chart includes 404s within the 4xx total.
+The process chart shows CPU from the Linux Prometheus client.
+
 | Signal | Default grouped status | Exact status with exporter exclusion |
 | --- | --- | --- |
 | Requests, 4xx and 5xx | Available | Available |
