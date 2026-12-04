@@ -24,22 +24,29 @@ async function api(route) {
 
 async function waitForPoll(process, requests, after = 0) {
   const deadline = Date.now() + 10000;
-  let latest;
+  let latest, lastNotFound;
   while (Date.now() < deadline) {
     assert.equal(process.exitCode, null, 'StatLite exited');
     assert.equal(process.signalCode, null, 'StatLite was terminated');
     try {
-      latest = await api('latest');
-      if (latest.status === 'ok' && latest.poll_id > after &&
-          latest.result.samples?.some(sample => sample.key === 'http_requests_total' && sample.value >= requests)) {
-        return latest;
+      const response = await get(`http://${host}:${port}/api/latest?target=fastify&range=1h`);
+      // The HTTP listener can respond before the first poll finishes.
+      if (response.status === 404) {
+        lastNotFound = (await response.text()).trim();
+      } else {
+        assert.equal(response.status, 200, 'Expected a poll snapshot from /api/latest');
+        latest = await response.json();
+        if (latest.status === 'ok' && latest.poll_id > after &&
+            latest.result.samples?.some(sample => sample.key === 'http_requests_total' && sample.value >= requests)) {
+          return latest;
+        }
       }
     } catch (error) {
       if (error.cause?.code !== 'ECONNREFUSED') throw error;
     }
     await delay(50);
   }
-  assert.fail(`Timed out waiting for ${requests} requests. Latest: ${JSON.stringify(latest)}`);
+  assert.fail(`Timed out waiting for ${requests} requests. Latest: ${JSON.stringify(latest)}. Last /api/latest 404: ${JSON.stringify(lastNotFound)}`);
 }
 
 async function send(appURL, traffic) {
@@ -51,7 +58,9 @@ async function send(appURL, traffic) {
 }
 
 async function verifySeries(before, after, expected) {
-  const {points} = await api('series');
+  const series = await api('series');
+  assert(Array.isArray(series?.points), 'Expected /api/series to return a points array');
+  const {points} = series;
   const interval = points.filter(point => before < point.poll_id && point.poll_id <= after);
   assert.equal(interval.at(-1)?.poll_id, after);
   for (const [key, count] of Object.entries(expected)) {
