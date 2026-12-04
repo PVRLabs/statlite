@@ -55,6 +55,13 @@ and lets StatLite verify unmatched-route coverage.
 
 ## Read the dashboard
 
+![StatLite dashboard showing Hono requests, HTTP errors, average response time, V8 heap used, and process CPU](../images/hono-dashboard.webp)
+
+The screenshot shows StatLite scraping `/metrics` from a single Hono process
+with `collectDefaultMetrics: true`. The demo sends successful, slow, and
+CPU-heavy requests alongside unmatched routes, HTTP 400s, and HTTP 500s.
+The error chart includes exact 404s in the 4xx total.
+
 Set `collectDefaultMetrics: false` for HTTP-only monitoring, or keep
 `collectDefaultMetrics: true` as shown above to include process metrics.
 
