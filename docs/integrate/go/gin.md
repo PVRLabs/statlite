@@ -352,6 +352,38 @@ The profile's counters are cumulative for one process. StatLite derives rates,
 counter deltas, and average request latency from successive collections.
 Restarting the application resets counters and changes `started_at`.
 
+## Reading the dashboard
+
+![StatLite dashboard showing Gin requests, HTTP errors, average latency, allocated Go heap, and process CPU](../../images/gin-dashboard.webp)
+
+- **Status cards** show the application's reported status, process start time,
+  any detected restart, and the outcome of StatLite's polls. The demo leaves
+  database health unreported.
+- **Requests and HTTP errors** show response counts between polls. The 404
+  line is part of the 4xx total. The 5xx line includes panics that Gin recovers
+  before the response is committed.
+- **Average latency** shows mean handler time, including downstream middleware,
+  for responses recorded in the interval. Intervals without requests have no
+  latency value.
+- **Process runtime** shows allocated Go heap and estimated Go application and
+  garbage-collection CPU. A reading of `0.10` cores represents 10% of one
+  logical CPU over the sampling interval.
+- **Recent events and Latest snapshot** show recorded events and the most
+  recent poll, including cumulative counters.
+
+See the [dashboard guide](../../dashboard.md) for time ranges and counter deltas.
+
+## Instrumentation overhead
+
+The helper adds no runtime dependencies and uses fixed-size metric state,
+independent of the number of routes.
+
+In our tests, instrumentation added less than 1 MiB of process RSS and
+28 KiB to the executable.
+
+> Tested with Go 1.27.4 and Gin 1.12.0 on a single-vCPU, 512 MiB Linux VM
+> using three paired trials with mixed HTTP traffic.
+
 ## Deployment limitation
 
 Concurrent requests and goroutines within one process are supported. Separate
