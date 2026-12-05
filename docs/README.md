@@ -25,6 +25,7 @@
 - [Express](targets/express.md)
 - [Fastify](targets/fastify.md)
 - [Hono](targets/hono.md)
+- [NestJS (native Express or Fastify)](integrate/node/nestjs.md)
 - [AdonisJS (Metrics v1 recipe)](integrate/node/adonisjs.md)
 - [TanStack Start (Metrics v1 recipe)](integrate/node/tanstack-start.md)
 - [Vue/Nuxt (Metrics v1 recipe)](integrate/node/vue-nuxt.md)

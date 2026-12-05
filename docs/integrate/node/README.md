@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Express | [Native target](../../targets/express.md) · [Metrics v1](express.md) | [Express demo](../../../examples/node-express-demo/) |
 | Fastify | [Native target](../../targets/fastify.md) | — |
+| NestJS | [Native Express or Fastify](nestjs.md) | — |
 | Hono | [Native target](../../targets/hono.md) | — |
 | AdonisJS | [Metrics v1](adonisjs.md) | [AdonisJS demo](../../../examples/adonisjs-demo/) |
 | TanStack Start | [Metrics v1](tanstack-start.md) | [TanStack Start demo](../../../examples/tanstack-start-demo/) |

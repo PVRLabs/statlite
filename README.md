@@ -135,7 +135,7 @@ application metrics and health.
 - **[Micronaut](docs/targets/micronaut.md):** Request, latency, CPU, JVM heap,
   and process metrics through Micrometer Prometheus. Optional management health.
 - Python exporters for [FastAPI](docs/targets/fastapi.md), [Django](docs/targets/django.md), [Flask](docs/targets/flask.md).
-- Node.js exporters for [Express](docs/targets/express.md), [Fastify](docs/targets/fastify.md), and [Hono](docs/targets/hono.md).
+- Node.js exporters for [Express](docs/targets/express.md), [Fastify](docs/targets/fastify.md), and [Hono](docs/targets/hono.md). [NestJS](docs/integrate/node/nestjs.md) uses the Express or Fastify target.
 - **[StatLite Metrics v1](docs/statlite-metrics-v1.md):** A small JSON endpoint
   for applications in any language. [Integration guides](docs/integrate/) cover
   FastAPI, Express, [AdonisJS](docs/integrate/node/adonisjs.md), [TanStack Start](docs/integrate/node/tanstack-start.md),

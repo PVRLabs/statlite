@@ -14,6 +14,8 @@ Find exporter setup and target YAML in the [native support matrix](../integratio
 For StatLite-only Rust deployments, start with Metrics v1. Native Prometheus
 targets for Axum and Actix Web are planned.
 
+For NestJS, use the [native Express or Fastify recipe](node/nestjs.md).
+
 ## Framework guides
 
 | Framework | Guide | Runnable example |
