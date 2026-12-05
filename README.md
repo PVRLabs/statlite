@@ -123,23 +123,30 @@ or one [Traefik service](docs/targets/traefik.md).
 ## Supported metric sources
 
 StatLite collects application health, traffic, latency, CPU, and memory metrics,
-depending on the integration. Spring Boot Actuator is the reference for
-application metrics and health.
+depending on the integration.
 
-- **[Spring Boot](docs/targets/spring.md):** Actuator health, request metrics,
-  JVM heap, process CPU, and optional host metrics. Supports Micrometer
-  Prometheus and Actuator JSON.
-- **[Quarkus](docs/targets/quarkus.md):** Request, latency, CPU, JVM heap, and
-  process metrics through Micrometer Prometheus/OpenMetrics. Optional SmallRye
-  Health.
-- **[Micronaut](docs/targets/micronaut.md):** Request, latency, CPU, JVM heap,
-  and process metrics through Micrometer Prometheus. Optional management health.
-- Python exporters for [FastAPI](docs/targets/fastapi.md), [Django](docs/targets/django.md), [Flask](docs/targets/flask.md).
-- Node.js exporters for [Express](docs/targets/express.md), [Fastify](docs/targets/fastify.md), and [Hono](docs/targets/hono.md). [NestJS](docs/integrate/node/nestjs.md) uses the Express or Fastify target.
-- **[StatLite Metrics v1](docs/statlite-metrics-v1.md):** A small JSON endpoint
-  for applications in any language. [Integration guides](docs/integrate/) cover
-  FastAPI, Express, [AdonisJS](docs/integrate/node/adonisjs.md), [TanStack Start](docs/integrate/node/tanstack-start.md),
-  [Vue/Nuxt](docs/integrate/node/vue-nuxt.md), Django, Go `net/http`, and Gin.
+- **[Spring Boot](docs/targets/spring.md)** is StatLite's flagship integration
+  and reference for application metrics and health. It supports Actuator JSON
+  and Micrometer Prometheus.
+- **JavaScript / TypeScript** has native targets for [Express](docs/targets/express.md),
+  [Fastify](docs/targets/fastify.md), and [Hono](docs/targets/hono.md).
+  [NestJS](docs/integrate/node/nestjs.md) uses the Express or Fastify target.
+  Metrics v1 recipes cover [Express](docs/integrate/node/express.md),
+  [AdonisJS](docs/integrate/node/adonisjs.md), [Vue/Nuxt](docs/integrate/node/vue-nuxt.md),
+  and [TanStack Start](docs/integrate/node/tanstack-start.md).
+- **Python** has native targets for [FastAPI](docs/targets/fastapi.md),
+  [Django](docs/targets/django.md), and [Flask](docs/targets/flask.md).
+  Metrics v1 recipes are also available for [FastAPI](docs/integrate/python/fastapi.md)
+  and [Django](docs/integrate/python/django.md).
+- **Other Java frameworks** include [Quarkus](docs/targets/quarkus.md) and
+  [Micronaut](docs/targets/micronaut.md) via native Micrometer targets, and
+  [Javalin](docs/integrate/java/javalin.md) via a Metrics v1 recipe.
+- **Reverse proxies** have native targets for [Caddy](docs/targets/caddy.md) and
+  [Traefik](docs/targets/traefik.md) to monitor HTTP traffic and latency.
+- **[StatLite Metrics v1](docs/statlite-metrics-v1.md)** is a small JSON
+  endpoint for applications in any language. The
+  [integration guides](docs/integrate/) include recipes for Go, Rust, and
+  other ecosystems.
 
 StatLite and its integration helpers send no telemetry to external collection
 services. StatLite polls your configured endpoints, and metrics remain under
