@@ -125,9 +125,8 @@ or one [Traefik service](docs/targets/traefik.md).
 StatLite collects application health, traffic, latency, CPU, and memory metrics,
 depending on the integration.
 
-- **[Spring Boot](docs/targets/spring.md)** is StatLite's flagship integration
-  and reference for application metrics and health. It supports Actuator JSON
-  and Micrometer Prometheus.
+- **[Spring Boot](docs/targets/spring.md)** provides application metrics and
+  health through Actuator. It supports Actuator JSON and Micrometer Prometheus.
 - **JavaScript / TypeScript** has native targets for [Express](docs/targets/express.md),
   [Fastify](docs/targets/fastify.md), and [Hono](docs/targets/hono.md).
   [NestJS](docs/integrate/node/nestjs.md) uses the Express or Fastify target.
