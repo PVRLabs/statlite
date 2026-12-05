@@ -1,6 +1,6 @@
 # Flask application monitoring
 
-Use `type: flask` to monitor one Flask application process through
+Use `type: flask` to monitor a Flask application through
 `prometheus-flask-exporter`. The verified setup uses Linux, CPython 3.12.3,
 Flask 3.1.2, prometheus-flask-exporter 0.23.2, and the Prometheus Python
 client 0.23.1.
@@ -47,6 +47,8 @@ and process capabilities.
 
 The example shows traffic from one Flask process and a detected restart.
 
+### Single-process dashboard coverage
+
 | Signal | Availability |
 | --- | --- |
 | Requests, exact 404, 4xx, and 5xx | From completed response statuses |
@@ -65,12 +67,57 @@ The default histogram creates a series for each method, concrete URL path,
 and status. For example, requests to `/orders/12` and `/orders/13` use
 different series even when they share one Flask route. StatLite tracks at
 most 256 duration tuples. After the limit is exceeded, valid request and
-error counts continue while latency is unavailable. A process restart
-clears the exporter's accumulated series and allows latency to resume
-once compatible observations are collected. See the
+error counts continue while latency is unavailable. In a single-process
+deployment, restarting the process clears the exporter's accumulated series.
+In a multiprocess deployment, worker replacement retains the histogram
+files and their accumulated series. To clear them, stop the entire deployment
+and start it with a fresh metrics directory. Latency resumes once StatLite
+collects two compatible observations. See the
 [Flask metric reference](../metrics.md#flask-http-and-process-metrics) for
 count and continuity details.
 
-This profile covers the exporter's default metrics from one process.
-Multi-worker aggregation and alternate histogram grouping are outside the
-verified setup.
+This profile uses the exporter's default histogram grouping.
+
+## Two Gunicorn workers with a shared registry
+
+Install Gunicorn alongside Flask and the exporter. Replace
+`PrometheusMetrics(app)` with:
+
+```python
+from prometheus_flask_exporter.multiprocess import GunicornInternalPrometheusMetrics
+
+metrics = GunicornInternalPrometheusMetrics(app)
+```
+
+Add the worker-exit hook to `gunicorn.conf.py`:
+
+```python
+from prometheus_flask_exporter.multiprocess import GunicornInternalPrometheusMetrics
+
+
+def child_exit(server, worker):
+    GunicornInternalPrometheusMetrics.mark_process_dead_on_child_exit(worker.pid)
+```
+
+Set the shared directory before Python imports the Prometheus client.
+Substitute your Flask application module in the Gunicorn command:
+
+```sh
+export PROMETHEUS_MULTIPROC_DIR="$(mktemp -d)"
+gunicorn --config gunicorn.conf.py --bind 127.0.0.1:8000 \
+  --workers 2 --worker-class gthread --threads 2 myapp:app
+```
+
+Either worker serves the same cumulative HTTP metrics at `/metrics`. Use
+the same StatLite target configuration. The shared registry provides HTTP
+counts, Attention, and average latency when duration counts match.
+CPU, heap, and process restart identity are unavailable.
+
+Keep the directory and its counter and histogram files across individual
+worker replacements. Clean up after the full deployment stops and create
+a fresh directory for the next start. Use one directory dedicated to this
+deployment on one host. A new positive request tuple or a visible reset
+establishes a fresh baseline, so that interval's deltas are unavailable.
+A full restart can escape detection if the counters regrow past their
+previous values between scrapes. This recipe was verified on Linux with
+Gunicorn 23.0.0 and the Flask and exporter versions listed above.

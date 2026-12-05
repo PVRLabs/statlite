@@ -285,8 +285,8 @@ polls without an observable identity change.
 
 ## Django HTTP and process metrics
 
-The `django` target reads django-prometheus metrics from one application
-process. Both modes derive requests, exact 404, 4xx, and 5xx from the same
+The `django` target reads django-prometheus metrics. Both modes derive
+requests, exact 404, 4xx, and 5xx from the same
 completed-response counters, including responses for unmatched URLs.
 
 - `inline` uses the status, view, and method counters and excludes
@@ -305,10 +305,16 @@ process restart, or missing or decreased tuple, it starts a fresh request
 baseline. A new positive tuple also starts a fresh baseline when process
 identity is unavailable.
 
+The [two-worker Gunicorn configuration](targets/django.md#two-gunicorn-workers-with-a-shared-registry)
+uses a shared Prometheus registry. Both modes provide deployment-wide HTTP
+counts and Attention across worker replacement. Only `separate` mode
+provides average latency. The shared registry omits process CPU and restart
+identity, so a fresh baseline can create a gap in HTTP and Attention coverage.
+
 ## Flask HTTP and process metrics
 
-The `flask` target reads the default prometheus-flask-exporter metrics
-from one application process. StatLite derives requests, exact 404, 4xx,
+The `flask` target reads the default prometheus-flask-exporter metrics.
+StatLite derives requests, exact 404, 4xx,
 and 5xx from the completed statuses in `flask_http_request_total`.
 The exporter counts unhandled exceptions as 500 responses and excludes
 its own metrics endpoint by default.
@@ -323,6 +329,13 @@ resumes after two consecutive compatible observations.
 
 Compatible process metrics supply uptime, restart detection, and CPU in
 cores. Heap and application health are unavailable.
+
+The [two-worker Gunicorn configuration](targets/flask.md#two-gunicorn-workers-with-a-shared-registry)
+preserves completed-response counters and duration histograms across worker
+replacement. The shared registry provides HTTP counts, Attention, and
+matching average latency. It omits process CPU and restart identity.
+A new positive method/status tuple, a visible reset, or a failed scrape
+requires a fresh baseline and can leave a gap in the derived series.
 
 ## Express HTTP and process metrics
 
