@@ -60,7 +60,7 @@ func runInspectWithTyped(args []string, stdout, stderr io.Writer, inspectApplica
 	inspectFlags.Usage = func() {
 		printInspectHelp(stderr)
 	}
-	typed := inspectFlags.String("type", "", "inspect a specific target type (currently: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony)")
+	typed := inspectFlags.String("type", "", "inspect a specific target type (currently: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum)")
 	namespace := inspectFlags.String("prometheus-namespace", "", "exact PHP exporter metric prefix")
 	djangoMode := inspectFlags.String("django-metrics-mode", "", "django-prometheus recipe: inline or separate")
 	service := inspectFlags.String("service", "", "provider-qualified service for type traefik")
@@ -376,6 +376,7 @@ Usage:
   statlite inspect --type hono <metrics-url>
   statlite inspect --type laravel --prometheus-namespace <prefix> <metrics-url>
   statlite inspect --type symfony --prometheus-namespace <prefix> <metrics-url>
+  statlite inspect --type axum <metrics-url>
   statlite inspect --type django --django-metrics-mode <inline|separate> <metrics-url>
   statlite inspect <application-url> --create-config PATH
   statlite inspect <application-url> --add-to-config PATH
@@ -433,6 +434,7 @@ Use --type fastify with the fastify-metrics endpoint.
 Use --type hono with the @hono/prometheus endpoint.
 Use --type laravel with the exact Saimaz metrics URL and --prometheus-namespace.
 Use --type symfony with the exact Artprima metrics URL and --prometheus-namespace.
+Use --type axum with the exact axum-prometheus metrics URL.
 Use --type django with the exact django-prometheus URL and --django-metrics-mode.`)
 }
 
@@ -506,6 +508,8 @@ func renderInspectionWithOptions(result *inspect.Result, target suggestedTarget,
 
 func inspectionPresentation(targetType inspect.TargetType) (inspectionTargetPresentation, error) {
 	switch targetType {
+	case inspect.TargetAxum:
+		return inspectionTargetPresentation{displayName: "Axum Metrics", targetType: config.TargetTypeAxum, errorContext: "axum target"}, nil
 	case inspect.TargetSymfony:
 		return inspectionTargetPresentation{displayName: "Symfony Metrics", targetType: config.TargetTypeSymfony, errorContext: "symfony target"}, nil
 	case inspect.TargetLaravel:

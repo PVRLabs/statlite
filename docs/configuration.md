@@ -188,6 +188,24 @@ the scrape route in Artprima's `ignored_routes`. StatLite selects the
 includes unmatched routes, Artprima excludes OPTIONS, and exact 404 counts
 are unavailable. Configure Basic Auth manually for protected endpoints.
 
+Axum uses `type: axum` and the exact metrics URL from one application
+process running the default axum-prometheus HTTP families.
+
+```yaml
+targets:
+  - name: axum-app
+    type: axum
+    url: http://localhost:3000/metrics
+```
+
+Configure the exporter to ignore the scrape route, use matched route templates,
+and label unmatched paths as `__unmatched__`. Send application traffic and
+run `statlite inspect --type axum http://localhost:3000/metrics`. If a proxy
+rewrites the scrape path, use an external path distinct from all instrumented
+application endpoint labels. Configure Basic Auth manually for protected
+endpoints. See the
+[Axum target guide](targets/axum.md) for setup, coverage, and continuity limits.
+
 On success, plain `inspect` prints the recognized capabilities, a minimal
 configuration, and commands to create or add it. The suggested target gets a
 stable `<type>-<host>-<port>` name. Override it with `--name` if needed;

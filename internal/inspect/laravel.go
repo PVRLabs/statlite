@@ -26,6 +26,18 @@ func inspectPHP(ctx context.Context, endpoint, namespace string, target TargetTy
 	if !config.ValidPrometheusNamespace(namespace) {
 		return nil, &Failure{Kind: FailureTypeUnavailable, Err: fmt.Errorf("typed %s inspection requires --prometheus-namespace with a valid exporter prefix", name)}
 	}
+	return inspectNativeExporter(ctx, endpoint, namespace, target, name, func(ctx context.Context, endpoint string, client *prometheus.Client) ([]string, []string, error) {
+		return probe(ctx, endpoint, namespace, client)
+	})
+}
+
+// Axum inspects an exact metrics endpoint for the default axum-prometheus families.
+func Axum(ctx context.Context, endpoint string) (*Result, error) {
+	return inspectNativeExporter(ctx, endpoint, "", TargetAxum, "Axum", collector.InspectAxum)
+}
+
+func inspectNativeExporter(ctx context.Context, endpoint, namespace string, target TargetType, name string,
+	probe func(context.Context, string, *prometheus.Client) ([]string, []string, error)) (*Result, error) {
 	u, err := urlshape.ParseHTTP(endpoint)
 	if err != nil {
 		return nil, fmt.Errorf("%s metrics URL: %w", name, err)
@@ -37,7 +49,7 @@ func inspectPHP(ctx context.Context, endpoint, namespace string, target TargetTy
 	if err != nil {
 		return nil, &Failure{Kind: FailureIncomplete, Err: err}
 	}
-	caps, warnings, err := probe(ctx, endpoint, namespace, client)
+	caps, warnings, err := probe(ctx, endpoint, client)
 	if err != nil {
 		if collector.IsNativeHTTPIncompatible(err) {
 			return nil, &Failure{Kind: FailureIncompatible, Err: err}

@@ -19,6 +19,7 @@ const (
 	// When adding a target type, also update targetTypeHelp in the dashboard.
 	TargetTypeLaravel         = "laravel"
 	TargetTypeSymfony         = "symfony"
+	TargetTypeAxum            = "axum"
 	TargetTypeDjango          = "django"
 	TargetTypeFastAPI         = "fastapi"
 	TargetTypeFlask           = "flask"
@@ -358,16 +359,16 @@ func (c *Config) validateTargets() error {
 				return targetError(target, "prometheus_namespace", fmt.Sprintf("duplicates %s endpoint and namespace selection of target %q", name, previous))
 			}
 			seenPHPSelections[selection] = target.Name
-		case TargetTypeDjango, TargetTypeFastAPI, TargetTypeFlask, TargetTypeExpress, TargetTypeFastify, TargetTypeHono, TargetTypeStatliteMetrics:
+		case TargetTypeDjango, TargetTypeFastAPI, TargetTypeFlask, TargetTypeExpress, TargetTypeFastify, TargetTypeHono, TargetTypeAxum, TargetTypeStatliteMetrics:
 			if err := validateExactMetricsTarget(target); err != nil {
 				return err
 			}
 		default:
-			return targetError(target, "type", fmt.Sprintf("unsupported value %q (supported: spring, quarkus, micronaut, statlite-metrics, caddy, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony)", targetType))
+			return targetError(target, "type", fmt.Sprintf("unsupported value %q (supported: spring, quarkus, micronaut, statlite-metrics, caddy, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum)", targetType))
 		}
 		if target.Auth != nil {
-			if targetType != TargetTypeSpring && targetType != TargetTypeQuarkus && targetType != TargetTypeMicronaut && targetType != TargetTypeCaddy && targetType != TargetTypeTraefik && targetType != TargetTypeFastAPI && targetType != TargetTypeDjango && targetType != TargetTypeFlask && targetType != TargetTypeExpress && targetType != TargetTypeFastify && targetType != TargetTypeHono && targetType != TargetTypeLaravel && targetType != TargetTypeSymfony {
-				return targetError(target, "auth", "is supported only for type spring, quarkus, micronaut, caddy, traefik, fastapi, django, flask, express, fastify, hono, laravel, and symfony")
+			if targetType != TargetTypeSpring && targetType != TargetTypeQuarkus && targetType != TargetTypeMicronaut && targetType != TargetTypeCaddy && targetType != TargetTypeTraefik && targetType != TargetTypeFastAPI && targetType != TargetTypeDjango && targetType != TargetTypeFlask && targetType != TargetTypeExpress && targetType != TargetTypeFastify && targetType != TargetTypeHono && targetType != TargetTypeLaravel && targetType != TargetTypeSymfony && targetType != TargetTypeAxum {
+				return targetError(target, "auth", "is supported only for type spring, quarkus, micronaut, caddy, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, and axum")
 			}
 			if target.Auth.Type != "basic" {
 				return targetError(target, "auth.type", fmt.Sprintf("unsupported value %q (only basic is supported)", target.Auth.Type))

@@ -167,6 +167,8 @@ func (m *Monitor) IntegrationType() string {
 		return config.TargetTypeQuarkus
 	case *collector.StatliteMetricsCollector:
 		return config.TargetTypeStatliteMetrics
+	case *collector.AxumCollector:
+		return config.TargetTypeAxum
 	case *collector.SymfonyCollector:
 		return config.TargetTypeSymfony
 	case *collector.LaravelCollector:

@@ -15,6 +15,9 @@ import (
 
 type nativeHTTPProfile struct {
 	source, requests, duration, routeLabel string
+	cold                                   string
+	validRouteMethod                       func(route, method string) bool
+	requireScrapeExclusion                 bool
 }
 
 type nativeHTTPCollector struct {
@@ -34,7 +37,7 @@ type nativeHTTPScrape struct {
 	hasRequestFamily bool
 }
 
-var errNativeHTTPIncompatible = errors.New("expected exporter HTTP request counter with the configured namespace and exact route, method and status labels")
+var errNativeHTTPIncompatible = errors.New("expected exporter HTTP request counter with the selected family and exact route, method and status labels")
 
 func IsNativeHTTPIncompatible(err error) bool {
 	return errors.Is(err, errNativeHTTPIncompatible) || errors.Is(err, errSymfonyIncompatible)
@@ -60,7 +63,7 @@ func (c *nativeHTTPCollector) Collect(ctx context.Context) (*CollectionResult, e
 			result.addEvent(EventSeverityError, "native_http_unavailable", "", err.Error())
 			return result, err
 		}
-		warning := nativeHTTPCold
+		warning := c.profile.coldWarning()
 		if s.hasRequestFamily {
 			warning = nativeHTTPOnlyScrapes
 		}
@@ -118,20 +121,33 @@ func scrapeNativeHTTP(ctx context.Context, endpoint string, client *prometheus.C
 	return s, nil
 }
 
+func (p nativeHTTPProfile) coldWarning() string {
+	if p.cold != "" {
+		return p.cold
+	}
+	return nativeHTTPCold
+}
+
 func (s *nativeHTTPScrape) accept(sample prometheus.Sample, p nativeHTTPProfile, scrapeRoute string) error {
 	var route, method, status string
+	var hasMethod bool
 	for _, label := range sample.Labels {
 		switch label.Name {
 		case p.routeLabel:
 			route = label.Value
 		case "method":
-			method = label.Value
+			method, hasMethod = label.Value, true
 		case "status":
 			status = label.Value
 		}
 	}
 	code, grouped, valid := prometheusHTTPStatus(status)
-	valid = valid && !grouped && len(sample.Labels) == 3 && route != "" && method != ""
+	valid = valid && !grouped && len(sample.Labels) == 3 && route != "" && hasMethod
+	if p.validRouteMethod != nil {
+		valid = valid && p.validRouteMethod(route, method)
+	} else {
+		valid = valid && method != ""
+	}
 	if sample.Name == p.requests {
 		if !valid || !validPrometheusCount(sample.Value) {
 			return fmt.Errorf("%w: invalid HTTP request tuple", errNativeHTTPIncompatible)
@@ -139,6 +155,9 @@ func (s *nativeHTTPScrape) accept(sample prometheus.Sample, p nativeHTTPProfile,
 		s.hasRequestFamily = true
 	}
 	if valid && strings.TrimPrefix(route, "/") == scrapeRoute {
+		if p.requireScrapeExclusion {
+			return fmt.Errorf("%w: exporter recorded the metrics route; exclude it in the middleware", errNativeHTTPIncompatible)
+		}
 		return nil
 	}
 	key := prometheusTupleKey(sample.Labels)
@@ -192,7 +211,7 @@ func inspectNativeHTTP(ctx context.Context, endpoint string, client *prometheus.
 		if s.hasRequestFamily {
 			return []string{"metrics"}, []string{nativeHTTPOnlyScrapes}, nil
 		}
-		return nil, []string{nativeHTTPCold}, nil
+		return nil, []string{profile.coldWarning()}, nil
 	}
 	caps := []string{"metrics", "requests", "http_4xx", "http_5xx", "http_404"}
 	if _, _, valid := s.durationTotal(); valid {
