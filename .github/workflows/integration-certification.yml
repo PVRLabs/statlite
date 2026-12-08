@@ -36,6 +36,7 @@ jobs:
           - case: laravel
           - case: symfony
           - case: axum
+          - case: actix
           - case: net-http
             app_port: 8080
           - case: gin
@@ -241,12 +242,12 @@ jobs:
         if: matrix.case == 'laravel' || matrix.case == 'symfony'
         run: python3 test/integration/${{ matrix.case }}/run.py "$RUNNER_TEMP/statlite"
 
-      - name: Run Axum integration smoke test
-        if: matrix.case == 'axum'
-        working-directory: test/integration/axum
+      - name: Run native Rust integration smoke test
+        if: matrix.case == 'axum' || matrix.case == 'actix'
+        working-directory: test/integration/${{ matrix.case }}
         run: |
           cargo build --locked
-          python3 run.py "$RUNNER_TEMP/statlite" target/debug/statlite-axum-smoke
+          python3 ../rust-smoke.py "$RUNNER_TEMP/statlite" target/debug/statlite-${{ matrix.case }}-smoke ${{ matrix.case }}
 
       - name: Run Flask integration smoke test
         if: matrix.case == 'flask'

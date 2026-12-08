@@ -36,6 +36,11 @@ func Axum(ctx context.Context, endpoint string) (*Result, error) {
 	return inspectNativeExporter(ctx, endpoint, "", TargetAxum, "Axum", collector.InspectAxum)
 }
 
+// Actix inspects an exact metrics endpoint for the actix-web-prom families.
+func Actix(ctx context.Context, endpoint string) (*Result, error) {
+	return inspectNativeExporter(ctx, endpoint, "", TargetActix, "Actix Web", collector.InspectActix)
+}
+
 func inspectNativeExporter(ctx context.Context, endpoint, namespace string, target TargetType, name string,
 	probe func(context.Context, string, *prometheus.Client) ([]string, []string, error)) (*Result, error) {
 	u, err := urlshape.ParseHTTP(endpoint)

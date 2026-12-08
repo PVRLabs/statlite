@@ -1,0 +1,9 @@
+[package]
+name = "statlite-actix-smoke"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+actix-web = { version = "=4.13.0", default-features = false, features = ["macros"] }
+actix-web-prom = "=0.10.0"

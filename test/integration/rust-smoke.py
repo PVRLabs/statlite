@@ -1,4 +1,4 @@
-"""Exercise axum-prometheus through the StatLite binary."""
+"""Exercise the pinned Rust exporters through the StatLite binary."""
 
 from contextlib import ExitStack
 import json
@@ -63,23 +63,30 @@ def wait_for_poll(process, request_total, after=0):
     return wait(process, baseline)
 
 
-def smoke(binary, fixture):
+def smoke(binary, fixture, target_type="axum"):
     with ExitStack() as stack:
-        directory = Path(stack.enter_context(TemporaryDirectory(prefix="statlite-axum-")))
-        axum = launch(stack, [fixture])
+        directory = Path(stack.enter_context(TemporaryDirectory(prefix=f"statlite-{target_type}-")))
+        app = launch(stack, [fixture])
         metrics = APP + "/metrics"
-        assert wait(axum, lambda: get(metrics))[0] == 200
-        inspect = [binary, "inspect", "--type", "axum", metrics]
+        assert wait(app, lambda: get(metrics))[0] == 200
+        inspect = [binary, "inspect", "--type", target_type, metrics]
         cold = subprocess.check_output(inspect, text=True)
         assert "Compatibility: partial" in cold, cold
-        assert get(APP + "/item/1")[0] == 200
+        status, warm_body = get(APP + "/item/1")
+        assert status == 200
+        workers = {warm_body}
         inspected = subprocess.check_output(inspect, text=True)
         assert "Compatibility: compatible" in inspected and "✓ latency" in inspected, inspected
+        other_type = "actix" if target_type == "axum" else "axum"
+        wrong = subprocess.run(
+            [binary, "inspect", "--type", other_type, metrics], capture_output=True, text=True
+        )
+        assert wrong.returncode != 0, wrong.stdout
         settings = {
             "server": {"listen": "127.0.0.1:19094"},
             "storage": {"sqlite_path": str(directory / "statlite.sqlite")},
             "polling": {"interval": "1s", "timeout": "1s"},
-            "targets": [{"name": "app", "type": "axum", "url": metrics}],
+            "targets": [{"name": "app", "type": target_type, "url": metrics}],
         }
         config = directory / "statlite.json"
         config.write_text(json.dumps(settings))
@@ -94,7 +101,11 @@ def smoke(binary, fixture):
         assert get(APP + "/unknown/1")[0] == 404
         seeded = wait_for_poll(process, 3, first_error)
         for i in range(2, 9):
-            assert get(f"{APP}/item/{i}")[0] == 200
+            status, body = get(f"{APP}/item/{i}")
+            assert status == 200
+            workers.add(body)
+        if target_type == "actix":
+            assert workers == {b"0", b"1"}, workers
         assert get(APP + "/unknown/2")[0] == 404
         for _ in range(2):
             assert get(APP + "/item/0")[0] == 500
@@ -112,8 +123,9 @@ def smoke(binary, fixture):
         scrape_only = wait_for_poll(process, 13, after)
         last = next(p for p in api("series")["points"] if p["poll_id"] == scrape_only)
         assert last["requests"] == 0 and last["http_5xx"] == 0, last
-    print("Axum smoke test passed")
+    print(f"{target_type} smoke test passed")
 
 
 if __name__ == "__main__":
-    smoke(*(str(Path(arg).resolve()) for arg in sys.argv[1:]))
+    binary, fixture = (str(Path(arg).resolve()) for arg in sys.argv[1:3])
+    smoke(binary, fixture, *sys.argv[3:])

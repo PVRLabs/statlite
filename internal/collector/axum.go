@@ -32,12 +32,15 @@ func axumProfile() nativeHTTPProfile {
 	}
 }
 
-func validAxumRouteMethod(route, method string) bool {
+func validRustEndpoint(route string) bool {
 	// Exposition cannot distinguish a literal route from a raw request path.
-	// Operators must configure MatchedPath and the constant fallback.
-	if route != "__unmatched__" && (!strings.HasPrefix(route, "/") ||
-		!utf8.ValidString(route) || strings.ContainsAny(route, "?#") ||
-		strings.ContainsFunc(route, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) })) {
+	return route == "__unmatched__" || (strings.HasPrefix(route, "/") &&
+		utf8.ValidString(route) && !strings.ContainsAny(route, "?#") &&
+		!strings.ContainsFunc(route, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }))
+}
+
+func validAxumRouteMethod(route, method string) bool {
+	if !validRustEndpoint(route) {
 		return false
 	}
 	switch method {

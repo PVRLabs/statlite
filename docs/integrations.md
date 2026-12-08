@@ -146,8 +146,8 @@ instrumentation.
 
 | Framework | Available recipe | Native Prometheus target |
 | --- | --- | --- |
-| Axum | [Metrics v1](integrate/rust/axum.md) | Planned |
-| Actix Web | [Metrics v1](integrate/rust/actix-web.md) | Planned |
+| Axum | [Metrics v1](integrate/rust/axum.md) | [Axum](targets/axum.md) |
+| Actix Web | [Metrics v1](integrate/rust/actix-web.md) | [Actix Web](targets/actix.md) |
 
 Start with Metrics v1 for StatLite-only Rust deployments. Both recipes use
 `type: statlite-metrics` and provide aggregate HTTP metrics, application-owned

@@ -206,6 +206,12 @@ application endpoint labels. Configure Basic Auth manually for protected
 endpoints. See the
 [Axum target guide](targets/axum.md) for setup, coverage, and continuity limits.
 
+Actix Web uses `type: actix` with the exact actix-web-prom metrics URL and
+the fixed `actix` namespace. Use one registry shared across workers, exclude
+the scrape route, and mask unmatched paths as `__unmatched__`. After sending
+application traffic, run `statlite inspect --type actix http://localhost:3000/metrics`.
+See the [Actix Web target guide](targets/actix.md) for setup and limits.
+
 On success, plain `inspect` prints the recognized capabilities, a minimal
 configuration, and commands to create or add it. The suggested target gets a
 stable `<type>-<host>-<port>` name. Override it with `--name` if needed;
