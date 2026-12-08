@@ -17,6 +17,7 @@ import (
 
 const (
 	// When adding a target type, also update targetTypeHelp in the dashboard.
+	TargetTypeLaravel         = "laravel"
 	TargetTypeDjango          = "django"
 	TargetTypeFastAPI         = "fastapi"
 	TargetTypeFlask           = "flask"
@@ -60,19 +61,21 @@ type PollingConfig struct {
 }
 
 type TargetConfig struct {
-	Type               string      `yaml:"type,omitempty"`
-	Name               string      `yaml:"name"`
-	ActuatorBaseURL    string      `yaml:"actuator_base_url"`
-	URL                string      `yaml:"url"`
-	Host               string      `yaml:"host,omitempty"`
-	DjangoMetricsMode  string      `yaml:"django_metrics_mode,omitempty"`
-	Service            string      `yaml:"service,omitempty"`
-	HealthURL          string      `yaml:"health_url,omitempty"`
-	MetricsSource      string      `yaml:"metrics_source,omitempty"`
-	CollectHostMetrics bool        `yaml:"collect_host_metrics,omitempty"`
-	Auth               *AuthConfig `yaml:"auth,omitempty"`
+	Type                string      `yaml:"type,omitempty"`
+	Name                string      `yaml:"name"`
+	ActuatorBaseURL     string      `yaml:"actuator_base_url"`
+	URL                 string      `yaml:"url"`
+	Host                string      `yaml:"host,omitempty"`
+	PrometheusNamespace string      `yaml:"prometheus_namespace,omitempty"`
+	DjangoMetricsMode   string      `yaml:"django_metrics_mode,omitempty"`
+	Service             string      `yaml:"service,omitempty"`
+	HealthURL           string      `yaml:"health_url,omitempty"`
+	MetricsSource       string      `yaml:"metrics_source,omitempty"`
+	CollectHostMetrics  bool        `yaml:"collect_host_metrics,omitempty"`
+	Auth                *AuthConfig `yaml:"auth,omitempty"`
 
 	hostSet                bool
+	prometheusNamespaceSet bool
 	djangoMetricsModeSet   bool
 	serviceSet             bool
 	actuatorURLSet         bool
@@ -216,6 +219,8 @@ func (t *TargetConfig) UnmarshalYAML(value *yaml.Node) error {
 			t.collectHostSet = true
 		case "host":
 			t.hostSet = true
+		case "prometheus_namespace":
+			t.prometheusNamespaceSet = true
 		case "django_metrics_mode":
 			t.djangoMetricsModeSet = true
 		case "service":
@@ -268,6 +273,7 @@ func (c *Config) validateTargets() error {
 		return fmt.Errorf("at least one target is required")
 	}
 	seenCaddySelections := make(map[string]string)
+	seenLaravelSelections := make(map[string]string)
 	seenTraefikSelections := make(map[string]string)
 	seenTargetNames := make(map[string]int, len(c.Targets))
 	for i := range c.Targets {
@@ -292,6 +298,13 @@ func (c *Config) validateTargets() error {
 		}
 		if targetType != TargetTypeTraefik && (target.Service != "" || target.serviceSet) {
 			return targetError(target, "service", "is supported only for type traefik")
+		}
+		if targetType == TargetTypeLaravel {
+			if !ValidPrometheusNamespace(target.PrometheusNamespace) {
+				return targetError(target, "prometheus_namespace", "requires a nonempty exporter prefix using letters, digits and underscores, starting with a letter or underscore")
+			}
+		} else if target.PrometheusNamespace != "" || target.prometheusNamespaceSet {
+			return targetError(target, "prometheus_namespace", "is supported only for type laravel")
 		}
 		if targetType == TargetTypeDjango {
 			if !ValidDjangoMetricsMode(target.DjangoMetricsMode) {
@@ -331,16 +344,25 @@ func (c *Config) validateTargets() error {
 			if err := validateMicronautTarget(target); err != nil {
 				return err
 			}
+		case TargetTypeLaravel:
+			if err := validateExactMetricsTarget(target); err != nil {
+				return err
+			}
+			selection := selectedEndpointKey(target.URL, target.PrometheusNamespace)
+			if previous, ok := seenLaravelSelections[selection]; ok {
+				return targetError(target, "prometheus_namespace", fmt.Sprintf("duplicates Laravel endpoint and namespace selection of target %q", previous))
+			}
+			seenLaravelSelections[selection] = target.Name
 		case TargetTypeDjango, TargetTypeFastAPI, TargetTypeFlask, TargetTypeExpress, TargetTypeFastify, TargetTypeHono, TargetTypeStatliteMetrics:
 			if err := validateExactMetricsTarget(target); err != nil {
 				return err
 			}
 		default:
-			return targetError(target, "type", fmt.Sprintf("unsupported value %q (supported: spring, quarkus, micronaut, statlite-metrics, caddy, traefik, fastapi, django, flask, express, fastify, hono)", targetType))
+			return targetError(target, "type", fmt.Sprintf("unsupported value %q (supported: spring, quarkus, micronaut, statlite-metrics, caddy, traefik, fastapi, django, flask, express, fastify, hono, laravel)", targetType))
 		}
 		if target.Auth != nil {
-			if targetType != TargetTypeSpring && targetType != TargetTypeQuarkus && targetType != TargetTypeMicronaut && targetType != TargetTypeCaddy && targetType != TargetTypeTraefik && targetType != TargetTypeFastAPI && targetType != TargetTypeDjango && targetType != TargetTypeFlask && targetType != TargetTypeExpress && targetType != TargetTypeFastify && targetType != TargetTypeHono {
-				return targetError(target, "auth", "is supported only for type spring, quarkus, micronaut, caddy, traefik, fastapi, django, flask, express, fastify, and hono")
+			if targetType != TargetTypeSpring && targetType != TargetTypeQuarkus && targetType != TargetTypeMicronaut && targetType != TargetTypeCaddy && targetType != TargetTypeTraefik && targetType != TargetTypeFastAPI && targetType != TargetTypeDjango && targetType != TargetTypeFlask && targetType != TargetTypeExpress && targetType != TargetTypeFastify && targetType != TargetTypeHono && targetType != TargetTypeLaravel {
+				return targetError(target, "auth", "is supported only for type spring, quarkus, micronaut, caddy, traefik, fastapi, django, flask, express, fastify, hono, and laravel")
 			}
 			if target.Auth.Type != "basic" {
 				return targetError(target, "auth.type", fmt.Sprintf("unsupported value %q (only basic is supported)", target.Auth.Type))

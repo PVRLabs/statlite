@@ -230,7 +230,10 @@ type Sample struct {
 	Value  float64
 }
 type Handler func(Sample) error
-type Stats struct{ Samples int }
+type Stats struct {
+	Samples     int
+	HasMetadata bool
+}
 
 func Parse(r io.Reader, format Format, limits Limits, handler Handler) (Stats, error) {
 	if err := limits.validate(); err != nil {
@@ -257,6 +260,12 @@ func Parse(r io.Reader, format Format, limits Limits, handler Handler) (Stats, e
 			continue
 		}
 		if strings.HasPrefix(line, "#") {
+			for directive := range strings.FieldsSeq(line[1:]) {
+				if directive == "HELP" || directive == "TYPE" || directive == "UNIT" {
+					stats.HasMetadata = true
+				}
+				break
+			}
 			continue
 		}
 		sample, err := parseSample(line, format, limits)
