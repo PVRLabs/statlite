@@ -2,7 +2,6 @@ package collector
 
 import (
 	"context"
-	"errors"
 
 	"github.com/pvrlabs/statlite/internal/prometheus"
 )
@@ -26,8 +25,4 @@ func laravelProfile(namespace string) nativeHTTPProfile {
 
 func InspectLaravel(ctx context.Context, endpoint, namespace string, client *prometheus.Client) ([]string, []string, error) {
 	return inspectNativeHTTP(ctx, endpoint, client, laravelProfile(namespace))
-}
-
-func IsNativeHTTPIncompatible(err error) bool {
-	return errors.Is(err, errNativeHTTPIncompatible)
 }

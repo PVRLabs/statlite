@@ -33,6 +33,7 @@ type TargetType string
 
 const (
 	TargetLaravel         TargetType = "laravel"
+	TargetSymfony         TargetType = "symfony"
 	TargetDjango          TargetType = "django"
 	TargetFastAPI         TargetType = "fastapi"
 	TargetFlask           TargetType = "flask"
@@ -139,6 +140,8 @@ func Inspect(ctx context.Context, targetType TargetType, rawURL string) (*Result
 		return inspectQuarkus(ctx, rawURL)
 	case TargetMicronaut:
 		return inspectMicronaut(ctx, rawURL)
+	case TargetSymfony:
+		return Symfony(ctx, rawURL, "")
 	case TargetLaravel:
 		return Laravel(ctx, rawURL, "")
 	case TargetDjango:
@@ -158,7 +161,7 @@ func Inspect(ctx context.Context, targetType TargetType, rawURL string) (*Result
 	default:
 		return nil, &Failure{
 			Kind: FailureTypeUnsupported,
-			Err:  fmt.Errorf("unsupported inspection type %q (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel)", targetType),
+			Err:  fmt.Errorf("unsupported inspection type %q (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony)", targetType),
 		}
 	}
 }
@@ -169,7 +172,7 @@ func Inspect(ctx context.Context, targetType TargetType, rawURL string) (*Result
 func inspectSpring(context.Context, string) (*Result, error) {
 	return nil, &Failure{
 		Kind: FailureTypeUnavailable,
-		Err:  errors.New("typed inspection type \"spring\" is not available (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel)"),
+		Err:  errors.New("typed inspection type \"spring\" is not available (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony)"),
 	}
 }
 

@@ -2,7 +2,6 @@ package inspect
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
@@ -14,21 +13,31 @@ import (
 
 // Laravel inspects an exact metrics endpoint for an explicitly selected Saimaz namespace.
 func Laravel(ctx context.Context, endpoint, namespace string) (*Result, error) {
+	return inspectPHP(ctx, endpoint, namespace, TargetLaravel, "Laravel", collector.InspectLaravel)
+}
+
+// Symfony inspects an exact metrics endpoint for an explicitly selected Artprima namespace.
+func Symfony(ctx context.Context, endpoint, namespace string) (*Result, error) {
+	return inspectPHP(ctx, endpoint, namespace, TargetSymfony, "Symfony", collector.InspectSymfony)
+}
+
+func inspectPHP(ctx context.Context, endpoint, namespace string, target TargetType, name string,
+	probe func(context.Context, string, string, *prometheus.Client) ([]string, []string, error)) (*Result, error) {
 	if !config.ValidPrometheusNamespace(namespace) {
-		return nil, &Failure{Kind: FailureTypeUnavailable, Err: errors.New("typed Laravel inspection requires --prometheus-namespace with a valid exporter prefix")}
+		return nil, &Failure{Kind: FailureTypeUnavailable, Err: fmt.Errorf("typed %s inspection requires --prometheus-namespace with a valid exporter prefix", name)}
 	}
 	u, err := urlshape.ParseHTTP(endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("Laravel metrics URL: %w", err)
+		return nil, fmt.Errorf("%s metrics URL: %w", name, err)
 	}
 	if u.User != nil || strings.TrimSpace(endpoint) != endpoint {
-		return nil, errors.New("Laravel metrics URL must exclude user information and surrounding whitespace")
+		return nil, fmt.Errorf("%s metrics URL must exclude user information and surrounding whitespace", name)
 	}
 	client, err := prometheus.NewClient(defaultTimeout, collector.DirectRoutePrometheusLimits(), nil)
 	if err != nil {
 		return nil, &Failure{Kind: FailureIncomplete, Err: err}
 	}
-	caps, warnings, err := collector.InspectLaravel(ctx, endpoint, namespace, client)
+	caps, warnings, err := probe(ctx, endpoint, namespace, client)
 	if err != nil {
 		if collector.IsNativeHTTPIncompatible(err) {
 			return nil, &Failure{Kind: FailureIncompatible, Err: err}
@@ -39,5 +48,5 @@ func Laravel(ctx context.Context, endpoint, namespace string) (*Result, error) {
 	if len(warnings) != 0 {
 		status = CompatibilityPartial
 	}
-	return &Result{TargetType: TargetLaravel, Endpoint: endpoint, PrometheusNamespace: namespace, Capabilities: caps, Warnings: warnings, Status: status}, nil
+	return &Result{TargetType: target, Endpoint: endpoint, PrometheusNamespace: namespace, Capabilities: caps, Warnings: warnings, Status: status}, nil
 }

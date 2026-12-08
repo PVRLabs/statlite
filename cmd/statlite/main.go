@@ -60,7 +60,7 @@ func runInspectWithTyped(args []string, stdout, stderr io.Writer, inspectApplica
 	inspectFlags.Usage = func() {
 		printInspectHelp(stderr)
 	}
-	typed := inspectFlags.String("type", "", "inspect a specific target type (currently: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel)")
+	typed := inspectFlags.String("type", "", "inspect a specific target type (currently: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony)")
 	namespace := inspectFlags.String("prometheus-namespace", "", "exact PHP exporter metric prefix")
 	djangoMode := inspectFlags.String("django-metrics-mode", "", "django-prometheus recipe: inline or separate")
 	service := inspectFlags.String("service", "", "provider-qualified service for type traefik")
@@ -119,12 +119,14 @@ func runInspectWithTyped(args []string, stdout, stderr io.Writer, inspectApplica
 		fmt.Fprintln(stderr, "inspect: --django-metrics-mode requires --type django")
 		return 2
 	}
-	if namespaceSet && *typed != config.TargetTypeLaravel {
-		fmt.Fprintln(stderr, "inspect: --prometheus-namespace requires --type laravel")
+	if namespaceSet && *typed != config.TargetTypeLaravel && *typed != config.TargetTypeSymfony {
+		fmt.Fprintln(stderr, "inspect: --prometheus-namespace requires --type laravel or --type symfony")
 		return 2
 	}
 	var result *inspect.Result
-	if *typed == config.TargetTypeLaravel {
+	if *typed == config.TargetTypeSymfony {
+		result, err = inspect.Symfony(context.Background(), inspectFlags.Arg(0), *namespace)
+	} else if *typed == config.TargetTypeLaravel {
 		result, err = inspect.Laravel(context.Background(), inspectFlags.Arg(0), *namespace)
 	} else if *typed == config.TargetTypeDjango {
 		result, err = inspect.Django(context.Background(), inspectFlags.Arg(0), *djangoMode)
@@ -373,6 +375,7 @@ Usage:
   statlite inspect --type fastify <metrics-url>
   statlite inspect --type hono <metrics-url>
   statlite inspect --type laravel --prometheus-namespace <prefix> <metrics-url>
+  statlite inspect --type symfony --prometheus-namespace <prefix> <metrics-url>
   statlite inspect --type django --django-metrics-mode <inline|separate> <metrics-url>
   statlite inspect <application-url> --create-config PATH
   statlite inspect <application-url> --add-to-config PATH
@@ -405,8 +408,9 @@ Probe a supported application endpoint and print an inspection summary.
 Plain inspection is read-only and does not require or create statlite.yaml.
 --create-config PATH writes a new config only if PATH does not exist.
 --add-to-config PATH appends a target to an existing config whose last section is
-a normal targets list. Existing names and duplicate Traefik service selections
-cause an error. Other target types require a distinct endpoint.
+a normal targets list. Target names must be unique. Targets of the same type
+can share an endpoint when Traefik services differ or when Laravel or Symfony
+Prometheus namespaces differ. All other appends require a distinct endpoint.
 --name overrides the stable type-host-port name. Options may appear before
 or after the URL.
 
@@ -428,6 +432,7 @@ Use --type express with the default express-prom-bundle metrics endpoint.
 Use --type fastify with the fastify-metrics endpoint.
 Use --type hono with the @hono/prometheus endpoint.
 Use --type laravel with the exact Saimaz metrics URL and --prometheus-namespace.
+Use --type symfony with the exact Artprima metrics URL and --prometheus-namespace.
 Use --type django with the exact django-prometheus URL and --django-metrics-mode.`)
 }
 
@@ -501,6 +506,8 @@ func renderInspectionWithOptions(result *inspect.Result, target suggestedTarget,
 
 func inspectionPresentation(targetType inspect.TargetType) (inspectionTargetPresentation, error) {
 	switch targetType {
+	case inspect.TargetSymfony:
+		return inspectionTargetPresentation{displayName: "Symfony Metrics", targetType: config.TargetTypeSymfony, errorContext: "symfony target"}, nil
 	case inspect.TargetLaravel:
 		return inspectionTargetPresentation{displayName: "Laravel Metrics", targetType: config.TargetTypeLaravel, errorContext: "laravel target"}, nil
 	case inspect.TargetDjango:

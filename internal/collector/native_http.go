@@ -36,6 +36,10 @@ type nativeHTTPScrape struct {
 
 var errNativeHTTPIncompatible = errors.New("expected exporter HTTP request counter with the configured namespace and exact route, method and status labels")
 
+func IsNativeHTTPIncompatible(err error) bool {
+	return errors.Is(err, errNativeHTTPIncompatible) || errors.Is(err, errSymfonyIncompatible)
+}
+
 const nativeHTTPCold = "Send a request to an instrumented application route, then verify the exporter namespace and cumulative HTTP metrics at the scrape URL"
 const nativeHTTPOnlyScrapes = "Only the metrics route has been observed. Send a request to an instrumented application route to verify HTTP metrics"
 const nativeHTTPLatency = "HTTP duration samples do not match the completed response tuples or lost continuity"

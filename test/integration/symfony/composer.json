@@ -1,0 +1,12 @@
+{
+    "require": {
+        "php": "~8.4.0",
+        "ext-apcu": "*",
+        "artprima/prometheus-metrics-bundle": "1.22.1",
+        "symfony/framework-bundle": "7.4.*",
+        "symfony/yaml": "7.4.*"
+    },
+    "config": {
+        "platform": {"php": "8.4.28"}
+    }
+}

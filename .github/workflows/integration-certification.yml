@@ -34,6 +34,7 @@ jobs:
             app_port: 18082
           - case: flask
           - case: laravel
+          - case: symfony
           - case: net-http
             app_port: 8080
           - case: gin
@@ -194,16 +195,16 @@ jobs:
           echo "Quarkus $quarkus_version"
 
       - name: Set up PHP
-        if: matrix.case == 'laravel'
+        if: matrix.case == 'laravel' || matrix.case == 'symfony'
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.4"
           extensions: apcu
           coverage: none
 
-      - name: Install Laravel smoke dependencies
-        if: matrix.case == 'laravel'
-        working-directory: test/integration/laravel
+      - name: Install PHP smoke dependencies
+        if: matrix.case == 'laravel' || matrix.case == 'symfony'
+        working-directory: test/integration/${{ matrix.case }}
         run: composer install --no-dev --no-scripts --no-plugins --no-interaction --prefer-dist
 
       - name: Build StatLite
@@ -235,9 +236,9 @@ jobs:
           STATLITE_BIN: ${{ runner.temp }}/statlite
         run: node --test test/integration/hono/smoke.test.cjs
 
-      - name: Run native Laravel integration smoke test
-        if: matrix.case == 'laravel'
-        run: python3 test/integration/laravel/run.py "$RUNNER_TEMP/statlite"
+      - name: Run native PHP integration smoke test
+        if: matrix.case == 'laravel' || matrix.case == 'symfony'
+        run: python3 test/integration/${{ matrix.case }}/run.py "$RUNNER_TEMP/statlite"
 
       - name: Run Flask integration smoke test
         if: matrix.case == 'flask'

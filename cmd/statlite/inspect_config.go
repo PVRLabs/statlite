@@ -242,7 +242,7 @@ func inspectionTargetAppend(content []byte, target suggestedTarget) ([]byte, err
 		if target.Type == config.TargetTypeTraefik && existing.Type == target.Type && existing.Service != target.Service {
 			continue
 		}
-		if target.Type == config.TargetTypeLaravel && existing.Type == target.Type &&
+		if (target.Type == config.TargetTypeLaravel || target.Type == config.TargetTypeSymfony) && existing.Type == target.Type &&
 			existing.PrometheusNamespace != target.PrometheusNamespace {
 			continue
 		}

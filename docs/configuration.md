@@ -169,6 +169,25 @@ the instrumented traffic seen so far. Configure Basic Auth manually for
 polling protected endpoints. See the [Fastify target guide](targets/fastify.md)
 for setup, telemetry coverage, and the request tuple limit.
 
+Symfony uses `type: symfony`, the exact Artprima metrics URL and a
+`prometheus_namespace` that matches the bundle configuration.
+
+```yaml
+targets:
+  - name: symfony-app
+    type: symfony
+    url: http://localhost:8000/metrics
+    prometheus_namespace: my_app
+```
+
+Use `statlite inspect --type symfony --prometheus-namespace my_app http://localhost:8000/metrics`
+after sending application traffic. The supported Artprima profile uses
+Symfony's YAML component and APCu enabled in the serving PHP pool. Register
+the scrape route in Artprima's `ignored_routes`. StatLite selects the
+`action="all"` response histogram and grouped response counters. The histogram
+includes unmatched routes, Artprima excludes OPTIONS, and exact 404 counts
+are unavailable. Configure Basic Auth manually for protected endpoints.
+
 On success, plain `inspect` prints the recognized capabilities, a minimal
 configuration, and commands to create or add it. The suggested target gets a
 stable `<type>-<host>-<port>` name. Override it with `--name` if needed;
@@ -187,11 +206,13 @@ destination path and one confidently detected target. `--create-config PATH`
 refuses an existing path and does not create parent directories. The relative
 `storage.sqlite_path` in a newly created config resolves from the config file's
 directory. `--add-to-config PATH` requires an existing file with `targets:` as
-its last top-level section and a normal list. Duplicate target names or
-endpoint URLs are rejected. A YAML `...` document terminator also prevents
-automatic append. If an existing target's name or endpoint uses an environment
-variable, add the new target manually because `inspect` cannot safely check for
-conflicts. For other layouts, copy the suggested entry manually. Restart
+its last top-level section and a normal list. Target names must be unique.
+Targets of the same type can share an endpoint when their Traefik services
+differ or when their Laravel or Symfony `prometheus_namespace` values differ.
+All other appends require a distinct endpoint URL. A YAML `...` document
+terminator also prevents automatic append. If an existing target's name,
+endpoint, service, or namespace uses an environment variable, add the new
+target manually because `inspect` cannot safely check for conflicts. For other layouts, copy the suggested entry manually. Restart
 StatLite after adding a target so it reads the updated config.
 
 `--add-to-config` updates the file in place and does not provide atomic
@@ -271,7 +292,9 @@ targets with a compatible stored baseline use the configured interval normally.
 
 ## Targets
 
-At least one target is required. Names must be unique.
+At least one target is required. Names must be unique. Multiple Laravel
+targets can poll the same endpoint with different `prometheus_namespace`
+values. The same rule applies to multiple Symfony targets.
 
 Target URLs must use `http://` or `https://`, include a host, and omit
 fragments and embedded credentials. For exporter-specific URL requirements and complete target YAML, see [Traefik](targets/traefik.md), [FastAPI](targets/fastapi.md), [Django](targets/django.md), [Flask](targets/flask.md), [Express](targets/express.md), [Fastify](targets/fastify.md), and [Hono](targets/hono.md).
