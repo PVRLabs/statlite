@@ -16,8 +16,7 @@ incompatible measurements. See the
 | --- | --- | --- | --- | --- |
 | Spring Boot 3.5.x | Supported | Actuator JSON; Micrometer Prometheus/OpenMetrics | Spring Boot Actuator | Both sources are collected through the `spring` target. |
 | Spring Boot 4.0.x | Supported | Actuator JSON; Micrometer Prometheus/OpenMetrics | Spring Boot Actuator | Both sources are collected through the `spring` target. |
-| [Spring Boot 2.7.18 on Java 17](quickstart-spring.md#monitor-an-existing-spring-boot-27-app) | Smoke-tested | Actuator JSON | `/actuator` management base URL | Verified with the standard `spring` target. Earlier 2.x versions and Prometheus collection remain unverified. |
-| Spring Boot Actuator | Supported | Actuator JSON | `/actuator` management base URL | Actuator health is the normal Spring health source; application request, JVM, process, and optional host concepts are normalized into StatLite's fixed vocabulary. |
+| Spring Boot Actuator | Supported | Actuator JSON | `/actuator` management base URL | Actuator provides health, request, JVM, process, and optional host metrics. Spring Boot 2.7.18 was [smoke-tested](quickstart-spring.md#monitor-an-existing-spring-boot-27-app) with Actuator JSON. |
 | Spring Micrometer Prometheus | Supported | Prometheus/OpenMetrics exposition | Configured Prometheus endpoint | This is a Spring source option, not a generic `prometheus` target. |
 | Quarkus 3.39.x | Supported | Micrometer Prometheus/OpenMetrics exposition; optional SmallRye Health | Conventional `/q/metrics`; optional `/q/health` | Explicit `quarkus` target; datasource health is normalized when published. |
 | [Micronaut 5.2.11 (tested setup)](targets/micronaut.md#tested-versions) | Supported | Micrometer 1.17.1 Prometheus exposition; optional management health | Exact `/prometheus`; optional `/health` | Public CI and private certification; explicit `micronaut` target; JDBC health requires visible aggregate details. |
