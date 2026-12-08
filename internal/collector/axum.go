@@ -28,7 +28,7 @@ func axumProfile() nativeHTTPProfile {
 		source: AxumMetricsSource, requests: "axum_http_requests_total",
 		duration: "axum_http_requests_duration_seconds", routeLabel: "endpoint",
 		cold:             "Send a request to an instrumented Axum route, then verify the default axum-prometheus HTTP families and ignored scrape path",
-		validRouteMethod: validAxumRouteMethod, requireScrapeExclusion: true,
+		validRouteMethod: validAxumRouteMethod, requireScrapeExclusion: true, processMetrics: true,
 	}
 }
 

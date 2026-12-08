@@ -1,6 +1,7 @@
 package collector
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -104,6 +105,89 @@ func TestAxumHTTPOnlyContinuity(t *testing.T) {
 		}
 		if latency != poll.latency {
 			t.Errorf("poll %d: latency present = %v, want %v", i, latency, poll.latency)
+		}
+	}
+}
+
+func TestRustProcessIdentityAndFirstError(t *testing.T) {
+	start := time.Now().Add(-time.Minute).Unix()
+	for _, profile := range []nativeHTTPProfile{axumProfile(), actixProfile()} {
+		t.Run(profile.source, func(t *testing.T) {
+			ok := axumTuple("/item/{id}", "GET", "200", 1, 1)
+			firstError := axumTuple("/item/{id}", "GET", "500", 1, 1)
+			if profile.source == ActixMetricsSource {
+				ok = strings.ReplaceAll(ok, "axum_", "actix_")
+				firstError = strings.ReplaceAll(firstError, "axum_", "actix_")
+			}
+			process := func(start, cpu int64) string {
+				return fmt.Sprintf("process_start_time_seconds %d\nprocess_cpu_seconds_total %d\n", start, cpu)
+			}
+			bodies := make(chan string, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				fmt.Fprint(w, <-bodies)
+			}))
+			defer server.Close()
+			client, err := prometheus.NewClient(time.Second, DirectRoutePrometheusLimits(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := &nativeHTTPCollector{targetName: "app", endpoint: server.URL + "/metrics", client: client, profile: profile}
+			poll := func(body string, wantBreak, wantCPU bool, wantStart int64) {
+				t.Helper()
+				bodies <- body
+				result, err := c.Collect(t.Context())
+				if err != nil || result.CounterContinuityBreak != wantBreak || result.ProcessStartTime == nil ||
+					result.ProcessStartTime.Unix() != wantStart {
+					t.Fatalf("collection = %+v, error = %v", result, err)
+				}
+				hasCPU := false
+				for _, sample := range result.Samples {
+					if sample.Key == "process_cpu_usage" {
+						hasCPU = true
+						if sample.Unit != "cores" || sample.Value <= 0 {
+							t.Fatalf("CPU sample = %+v", sample)
+						}
+					}
+				}
+				if hasCPU != wantCPU {
+					t.Fatalf("CPU sample present = %v, want %v", hasCPU, wantCPU)
+				}
+			}
+			poll(ok+process(start, 0), true, false, start)
+			poll(ok+firstError+process(start, 1), false, true, start)
+			poll(ok+firstError+process(start+10, 2), true, false, start+10)
+		})
+	}
+}
+
+func TestRustColdInspectionRequiresProcessOnlyPayload(t *testing.T) {
+	for _, profile := range []nativeHTTPProfile{axumProfile(), actixProfile()} {
+		for _, suffix := range []string{"", "_count", "_sum"} {
+			name := "process only"
+			if suffix != "" {
+				name = "duration" + suffix + " without requests"
+			}
+			t.Run(profile.source+"/"+name, func(t *testing.T) {
+				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+					fmt.Fprintln(w, "process_start_time_seconds 1700000000")
+					if suffix != "" {
+						fmt.Fprintf(w, "%s%s{endpoint=\"/item/{id}\",method=\"GET\",status=\"200\"} 1\n", profile.duration, suffix)
+					}
+				}))
+				defer server.Close()
+				client, err := prometheus.NewClient(time.Second, DirectRoutePrometheusLimits(), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				caps, warnings, err := inspectNativeHTTP(t.Context(), server.URL+"/metrics", client, profile)
+				if suffix == "" {
+					if err != nil || len(caps) != 0 || len(warnings) != 1 {
+						t.Fatalf("cold inspection: caps=%v warnings=%v err=%v", caps, warnings, err)
+					}
+				} else if !errors.Is(err, errNativeHTTPIncompatible) {
+					t.Fatalf("expected incompatible exposition, got caps=%v warnings=%v err=%v", caps, warnings, err)
+				}
+			})
 		}
 	}
 }

@@ -26,7 +26,7 @@ func actixProfile() nativeHTTPProfile {
 		source: ActixMetricsSource, requests: "actix_http_requests_total",
 		duration: "actix_http_requests_duration_seconds", routeLabel: "endpoint",
 		cold:             "Send a request to an instrumented Actix Web route, then verify the actix namespace and exclude the scrape path in actix-web-prom",
-		validRouteMethod: validActixRouteMethod, requireScrapeExclusion: true,
+		validRouteMethod: validActixRouteMethod, requireScrapeExclusion: true, processMetrics: true,
 	}
 }
 
