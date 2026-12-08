@@ -18,7 +18,7 @@ dashboard.
 
 **Existing application:** start with your Spring Boot application and an HTTP
 endpoint. This guide uses 4.1.2; see the [integration support matrix](integrations.md)
-for other certified versions. Add Actuator if it is not already included, using
+for other verified setups. Add Actuator if it is not already included, using
 your project's build tool. For Maven, add this dependency, with its version
 managed by Spring Boot:
 
@@ -198,11 +198,33 @@ separate native processes. Update the target address if the management port,
 host, or path changes. Preserve the SQLite database on persistent storage;
 relative database paths resolve beside the configuration file.
 
-Keep Actuator private or authenticated. Retain StatLite's loopback listener and
-use an SSH tunnel, VPN, or authenticating reverse proxy for remote access. See
-[Security and Remote Access](security.md), [installation](install.md),
-[storage configuration](configuration.md#storage), and
+### Local-only deployment on a restricted network
+
+Run StatLite on the application host or inside the same private network.
+Restrict Actuator to loopback on a shared host. For separate hosts, limit
+Actuator access to the StatLite host through internal network rules and
+existing endpoint controls. Keep StatLite's dashboard on loopback and use an
+approved SSH tunnel, VPN, or authenticating reverse proxy for remote access.
+Restrict filesystem access to the SQLite database, configuration, and
+credentials. See [Security and Remote Access](security.md) and
 [Actuator authentication](configuration.md#basic-auth).
+
+Collection and dashboard use require no external telemetry service or upload
+of application code, configuration, or metrics. Where egress is prohibited,
+leave external notification integrations that consume StatLite's API disabled.
+
+## Monitor an existing Spring Boot 2.7 app
+
+**Spring Boot 2.7.18 on Java 17** was smoke-tested with the standard Spring
+target and Actuator JSON. You can keep that Spring Boot and Java version.
+
+Follow steps 1 through 4 for an existing app. Before starting StatLite in
+step 5, add `metrics_source: actuator` to the generated Spring target in
+`statlite.yaml`. Use the same setting for a manual target. This selects
+Actuator JSON even if the app also exposes Prometheus metrics.
+
+See the [support matrix](integrations.md#support-matrix) and the
+[Spring Boot 2.7.18 Actuator reference](https://docs.spring.io/spring-boot/docs/2.7.18/reference/html/actuator.html).
 
 ## More options
 
