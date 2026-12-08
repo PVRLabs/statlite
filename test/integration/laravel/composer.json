@@ -1,0 +1,13 @@
+{
+    "name": "statlite/laravel-smoke",
+    "require": {
+        "php": "~8.4.0",
+        "ext-apcu": "*",
+        "laravel/framework": "13.45.0",
+        "promphp/prometheus_client_php": "2.15.1",
+        "saimaz/laravel-prometheus": "2.3.0"
+    },
+    "extra": {
+        "laravel": {"dont-discover": ["*"]}
+    }
+}

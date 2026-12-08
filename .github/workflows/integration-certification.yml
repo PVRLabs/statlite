@@ -33,6 +33,7 @@ jobs:
           - case: django
             app_port: 18082
           - case: flask
+          - case: laravel
           - case: net-http
             app_port: 8080
           - case: gin
@@ -192,6 +193,19 @@ jobs:
           test -n "$quarkus_version"
           echo "Quarkus $quarkus_version"
 
+      - name: Set up PHP
+        if: matrix.case == 'laravel'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: apcu
+          coverage: none
+
+      - name: Install Laravel smoke dependencies
+        if: matrix.case == 'laravel'
+        working-directory: test/integration/laravel
+        run: composer install --no-dev --no-scripts --no-plugins --no-interaction --prefer-dist
+
       - name: Build StatLite
         run: go build -trimpath -o "$RUNNER_TEMP/statlite" ./cmd/statlite
 
@@ -220,6 +234,10 @@ jobs:
         env:
           STATLITE_BIN: ${{ runner.temp }}/statlite
         run: node --test test/integration/hono/smoke.test.cjs
+
+      - name: Run native Laravel integration smoke test
+        if: matrix.case == 'laravel'
+        run: python3 test/integration/laravel/run.py "$RUNNER_TEMP/statlite"
 
       - name: Run Flask integration smoke test
         if: matrix.case == 'flask'
