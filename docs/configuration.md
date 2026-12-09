@@ -169,6 +169,13 @@ the instrumented traffic seen so far. Configure Basic Auth manually for
 polling protected endpoints. See the [Fastify target guide](targets/fastify.md)
 for setup, telemetry coverage, and the request tuple limit.
 
+Laravel uses `type: laravel`, the exact Saimaz metrics URL, and a
+required `prometheus_namespace` matching `PROMETHEUS_NAMESPACE`. Use APCu
+in the serving FPM pool and keep the metrics route excluded. After sending
+application traffic, run
+`statlite inspect --type laravel --prometheus-namespace my_app http://localhost:8000/metrics`.
+See the [Laravel target guide](targets/laravel.md) for complete YAML and setup.
+
 Symfony uses `type: symfony`, the exact Artprima metrics URL and a
 `prometheus_namespace` that matches the bundle configuration.
 
@@ -187,6 +194,7 @@ the scrape route in Artprima's `ignored_routes`. StatLite selects the
 `action="all"` response histogram and grouped response counters. The histogram
 includes unmatched routes, Artprima excludes OPTIONS, and exact 404 counts
 are unavailable. Configure Basic Auth manually for protected endpoints.
+See the [Symfony target guide](targets/symfony.md) for setup and recovery.
 
 Axum uses `type: axum` and the exact metrics URL from one application
 process running the default axum-prometheus HTTP families.
@@ -210,7 +218,9 @@ Actix Web uses `type: actix` with the exact actix-web-prom metrics URL and
 the fixed `actix` namespace. Use one registry shared across workers, exclude
 the scrape route, and mask unmatched paths as `__unmatched__`. After sending
 application traffic, run `statlite inspect --type actix http://localhost:3000/metrics`.
-See the [Actix Web target guide](targets/actix.md) for setup and limits.
+See the [Actix Web target guide](targets/actix.md) for setup and limits. Both
+Rust target types automatically collect optional process CPU and uptime when
+their exporter exposes the supported Linux process metrics.
 
 On success, plain `inspect` prints the recognized capabilities, a minimal
 configuration, and commands to create or add it. The suggested target gets a

@@ -42,6 +42,8 @@ scrape path.
 statlite inspect --type actix http://localhost:3000/metrics
 ```
 
+Add this entry to `targets` in your [StatLite configuration](../configuration.md).
+
 ```yaml
 targets:
   - name: actix-app
@@ -59,14 +61,32 @@ Average latency uses interval deltas from these counters and the paired
 duration histogram sum in seconds. When counts disagree, StatLite preserves
 usable request and error counts and omits latency for the affected interval.
 A panic that disconnects the client before sending a response contributes no
-completed request or 5xx count. The native profile collects HTTP metrics only.
+completed request or 5xx count.
 
 StatLite accepts up to 256 selected request tuples per scrape. The exporter
 must use route templates and a constant unmatched label to keep cardinality
-bounded. A failed or empty scrape, a lost or decreasing tuple, or a newly
-observed positive tuple resets the baseline. The first 500 on an otherwise
-successful route can therefore delay detection in Attention until another
-valid interval. A restart can escape detection if counters catch up between
+bounded. With HTTP-only collection, a failed or empty scrape, a lost or
+decreasing tuple, or a newly observed positive tuple resets the baseline.
+The first 500 on an otherwise successful route can be omitted from Attention.
+Detection can be delayed until a later error is counted in a valid interval,
+and an isolated first 500 may never contribute to Attention. A restart can
+escape detection if counters catch up between
 polls.
+
+## Optional Linux process metrics
+
+Enable the actix-web-prom `process` Cargo feature and build for Linux.
+
+```toml
+actix-web-prom = { version = "=0.10.0", features = ["process"] }
+```
+Expose the unlabeled `process_start_time_seconds` and
+`process_cpu_seconds_total` families alongside the HTTP families. StatLite
+uses a valid start time for uptime and restart detection. CPU appears in
+cores after two valid observations from the same process. Whole-second
+CPU counter resolution can produce coarse values over short intervals.
+With verified same-process continuity, the first newly observed 500 can
+count in the interval. HTTP-only collection remains available without these
+families.
 
 For StatLite-only deployments, see the [Actix Web Metrics v1 recipe](../integrate/rust/actix-web.md).

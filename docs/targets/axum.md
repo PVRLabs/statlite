@@ -39,6 +39,8 @@ cause polling to fail even with `/internal/metrics` correctly excluded.
 statlite inspect --type axum http://localhost:3000/metrics
 ```
 
+Add this entry to `targets` in your [StatLite configuration](../configuration.md).
+
 ```yaml
 targets:
   - name: axum-app
@@ -52,8 +54,7 @@ StatLite reads completed responses from `axum_http_requests_total` by
 deltas from the request counters and the paired cumulative duration in seconds.
 When histogram populations disagree, usable request and error counts continue
 and latency is omitted for the affected interval. A panic that disconnects the
-client without an HTTP response contributes no status count. This profile
-collects HTTP metrics only.
+client without an HTTP response contributes no status count.
 
 StatLite accepts up to 256 selected request tuples per scrape. A single scrape
 cannot distinguish a literal route from a raw request path, so cardinality
@@ -61,11 +62,38 @@ depends on the middleware configuration. If the scrape fails after a routing
 or exporter change, verify the family names, scrape exclusion, route templates,
 and unmatched fallback before resuming traffic.
 
-The first successful poll establishes a baseline. A failed or empty scrape,
+For HTTP-only collection, the first successful poll establishes a baseline.
+A failed or empty scrape,
 a lost or decreasing tuple, or a newly observed positive tuple resets the
 baseline. In particular, the first 500 on a previously successful route can
-delay detection in Attention until another valid interval. A restart whose
+be omitted from Attention. Detection can be delayed until a later error is
+counted in a valid interval, and an isolated first 500 may never contribute
+to Attention. A restart whose
 counters catch up between polls can escape detection because the HTTP profile
 has no process identity.
+
+## Optional Linux process metrics
+
+On Linux, add `metrics-process = "=2.4.3"`. After installing the Prometheus
+recorder, create one collector, describe its metrics, and collect before
+rendering each scrape. Replace the scrape handler in the example with:
+
+```rust
+let collector = std::sync::Arc::new(metrics_process::Collector::default());
+collector.describe();
+app.route("/metrics", get(move || {
+    collector.collect();
+    std::future::ready(handle.render())
+}))
+.layer(layer)
+```
+Expose the unlabeled `process_start_time_seconds` and
+`process_cpu_seconds_total` families alongside the HTTP families. StatLite
+uses a valid start time for uptime and restart detection. CPU appears in
+cores after two valid observations from the same process. Whole-second
+CPU counter resolution can produce coarse values over short intervals.
+With verified same-process continuity, the first newly observed 500 can
+count in the interval. HTTP-only collection remains available without these
+families.
 
 For StatLite-only deployments, see the [Axum Metrics v1 recipe](../integrate/rust/axum.md).

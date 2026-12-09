@@ -30,7 +30,7 @@ sample can lack a unit. Missing observations are unavailable, not zero.
 | `http_4xx_total` | counter | `requests` | Cumulative HTTP 400–499 responses, including 404; helps identify client/request failures. |
 | `http_5xx_total` | counter | `requests` | Cumulative HTTP 500–599 responses; helps identify server failures. |
 | `http_request_time_total_seconds` | counter | `seconds` | Cumulative request duration; paired request-count deltas yield average latency. This is not elapsed wall time or a maximum latency. |
-| `process_cpu_usage` | gauge | `ratio` for JVM adapters; `cores` for v1, FastAPI, Django, Flask, Express, Fastify, and Hono | Process CPU consumption. The unit depends on the source; see CPU interpretation below. |
+| `process_cpu_usage` | gauge | `ratio` for JVM adapters; `cores` for v1, FastAPI, Django, Flask, Express, Fastify, Hono, and process-enabled Axum and Actix Web | Process CPU consumption. The unit depends on the source; see CPU interpretation below. |
 | `jvm_heap_used_bytes` | gauge | `bytes` | JVM heap currently used, summed over heap pools; helps track heap pressure and growth. |
 | `runtime_heap_used_bytes` | gauge | `bytes` | Producer-defined current process memory, such as managed heap, traced allocations, or RSS. Use it to track trends within one integration. |
 | `process_start_time` | gauge | `unix_seconds` | Process start as Unix seconds, potentially fractional; also sets process-start metadata used to identify restarts. |
@@ -127,7 +127,7 @@ does not collect.
 
 Each target's CPU chart uses one unit based on its configured integration:
 JVM/Micrometer targets display normalized utilization as a percentage; StatLite
-Metrics v1, FastAPI, Django, Flask, Express, Fastify, and Hono targets display logical
+Metrics v1, FastAPI, Django, Flask, Express, Fastify, Hono, and process-enabled Axum and Actix Web targets display logical
 CPU consumption in cores. For example, a JVM ratio of `0.25` displays as `25%`,
 and v1 consumption of `2.75` displays as `2.75 cores`. The CPU axis and tooltip
 use that unit for the whole chart.
@@ -183,7 +183,7 @@ do not fabricate measurements.
 | Response errors | `http_404`, `http_4xx`, `http_5xx` | Counter deltas; API v1 exposes 4xx/5xx counts with paired-coverage rules. |
 | Mean request latency | `average_latency_seconds` | Dashboard milliseconds; API `avg_latency_ms`, with `latency_requests` indicating covered requests. |
 | Runtime memory | `heap_used_bytes` | Dashboard bytes / 1024² (labeled MB); API `runtime_memory_bytes` in bytes. |
-| Process CPU | `process_cpu_usage` | Dashboard percentage for JVM ratios or cores for v1, FastAPI, Django, Flask, Express, Fastify, and Hono; see chart-unit rules and the API field description. |
+| Process CPU | `process_cpu_usage` | Dashboard percentage for JVM ratios or cores for v1, FastAPI, Django, Flask, Express, Fastify, Hono, and process-enabled Axum and Actix Web; see chart-unit rules and the API field description. |
 | Host CPU | `host_cpu_usage` | Ratio in series/API; percentage on dashboard. |
 | Host memory | `host_memory_used_bytes`, `host_memory_total_bytes`, `host_memory_usage` | Usage ratio requires a valid pair with `0 <= used <= total` and `total > 0`. API exposes the usage ratio. |
 | Host disk | `host_disk_used_bytes`, `host_disk_total_bytes`, `host_disk_usage` | Same pair validation; API exposes the usage ratio. |
@@ -386,3 +386,19 @@ from one Node.js process. It pairs counts and sums on `method`, `route`,
 It excludes the configured scrape route from each HTTP measurement, so
 Attention uses the same application population for requests and server errors.
 See the [Hono target guide](targets/hono.md) for setup and runtime metrics.
+
+
+## Native PHP and Rust HTTP metrics
+
+Laravel, Axum, and Actix Web map completed responses to request, exact 404,
+grouped 4xx, and grouped 5xx counters. Symfony maps its aggregate histogram
+count to requests and its grouped counters to 4xx and 5xx. Its exporter
+excludes OPTIONS and provides no exact 404 count. Average latency uses
+interval deltas from paired counts and cumulative duration sums. An
+unreconciled or discontinuous population can suppress an interval.
+
+Axum and Actix Web can also report process uptime and CPU in cores from
+valid Linux process start and cumulative CPU observations for one process.
+
+[Laravel](targets/laravel.md) · [Symfony](targets/symfony.md) ·
+[Axum](targets/axum.md) · [Actix Web](targets/actix.md)

@@ -21,7 +21,8 @@ provides built-in historical charts without requiring Prometheus or Grafana.
 </p>
 
 Beyond Spring Boot, native coverage extends to Quarkus and Micronaut, selected
-Python and Node.js frameworks, and HTTP traffic through Caddy and Traefik.
+Python, Node.js, PHP, and Rust frameworks, and HTTP traffic through Caddy and
+Traefik.
 [StatLite Metrics v1](docs/statlite-metrics-v1.md) is a fully supported alternative
 for applications that expose their own metrics endpoint.
 It collects traffic, latency, CPU, memory, optional application health, and
@@ -132,6 +133,8 @@ depending on the integration.
   [NestJS](docs/integrate/node/nestjs.md) uses the Express or Fastify target.
 - **Python** has native targets for [FastAPI](docs/targets/fastapi.md),
   [Django](docs/targets/django.md), and [Flask](docs/targets/flask.md).
+- **PHP** has native [Laravel](docs/targets/laravel.md) and [Symfony](docs/targets/symfony.md) targets for PHP-FPM with APCu.
+- **Rust** has native [Axum](docs/targets/axum.md) and [Actix Web](docs/targets/actix.md) targets, with optional Linux process metrics.
 - **Other Java frameworks** include native Micrometer targets for
   [Quarkus](docs/targets/quarkus.md) and [Micronaut](docs/targets/micronaut.md).
 - **Reverse proxies** have native targets for [Caddy](docs/targets/caddy.md) and

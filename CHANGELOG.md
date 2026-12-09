@@ -4,7 +4,18 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
-## Unreleased
+## v0.9.2 (2026-12-09)
+
+- Add native [Laravel](docs/targets/laravel.md), [Symfony](docs/targets/symfony.md),
+  [Axum](docs/targets/axum.md), and [Actix Web](docs/targets/actix.md) monitoring
+  with typed inspection, HTTP request and error counts, and average latency.
+  The Rust targets can also report Linux process CPU and uptime.
+- Add lightweight Metrics v1 guides and demos for
+  [Axum](docs/integrate/rust/axum.md) and [Actix Web](docs/integrate/rust/actix-web.md).
+- Show the instrumentation recipe in the dashboard for Metrics v1 targets.
+- Document [NestJS native monitoring](docs/integrate/node/nestjs.md),
+  [Spring Boot 2.7 Actuator setup](docs/quickstart-spring.md#monitor-an-existing-spring-boot-27-app),
+  and shared-registry setups for Flask and Django.
 
 - Add a [Vue/Nuxt Metrics v1 guide](docs/integrate/node/vue-nuxt.md) and runnable
   demo for a persistent Nuxt Node.js server, with measured instrumentation
