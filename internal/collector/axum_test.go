@@ -154,6 +154,9 @@ func TestRustProcessIdentityAndFirstError(t *testing.T) {
 				}
 			}
 			poll(ok+process(start, 0), true, false, start)
+			// Give the CPU delta a positive interval even if both polls start on
+			// the same clock tick.
+			c.process.at = c.process.at.Add(-time.Second)
 			poll(ok+firstError+process(start, 1), false, true, start)
 			poll(ok+firstError+process(start+10, 2), true, false, start+10)
 		})
