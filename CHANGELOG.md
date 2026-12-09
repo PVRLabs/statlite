@@ -4,7 +4,7 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
-## v0.9.2 (2026-12-09)
+## v0.10.0 (2026-12-09)
 
 - Add native [Laravel](docs/targets/laravel.md), [Symfony](docs/targets/symfony.md),
   [Axum](docs/targets/axum.md), and [Actix Web](docs/targets/actix.md) monitoring
