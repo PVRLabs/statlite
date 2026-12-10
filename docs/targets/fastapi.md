@@ -5,6 +5,8 @@ Use `type: fastapi` to monitor a FastAPI application through
 3.12.3, FastAPI 0.121.3, Uvicorn 0.38.0, Instrumentator 7.1.0 and the Prometheus
 Python client 0.23.1. StatLite scrapes the application directly.
 
+For a walkthrough, see [Monitoring a FastAPI app on a small VPS](https://pvrlabs.xyz/articles/monitoring-fastapi-app-small-vps.html).
+
 ## Expose application metrics
 
 Install `prometheus-fastapi-instrumentator`. Attach the Instrumentator to

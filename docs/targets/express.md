@@ -4,6 +4,8 @@ Use `type: express` to monitor one Express application process through
 `express-prom-bundle`. The verified recipes use Node.js 25.9.0, Express 5.1.0,
 express-prom-bundle 8.0.0, and prom-client 15.1.3.
 
+For a walkthrough, see [Lightweight Express monitoring](https://pvrlabs.xyz/articles/lightweight-express-monitoring.html).
+
 ## Instrument the application
 
 Install `express-prom-bundle` and its peer dependency `prom-client` in your
