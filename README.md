@@ -142,6 +142,7 @@ depending on the integration.
 - **[StatLite Metrics v1](docs/statlite-metrics-v1.md)** lets applications in
   any language expose a small JSON endpoint using application-owned
   instrumentation. Recipes cover [AdonisJS](docs/integrate/node/adonisjs.md),
+  [Next.js](docs/integrate/node/nextjs.md),
   [Vue/Nuxt](docs/integrate/node/vue-nuxt.md),
   [TanStack Start](docs/integrate/node/tanstack-start.md),
   [Javalin](docs/integrate/java/javalin.md), [Go](docs/integrate/go/),

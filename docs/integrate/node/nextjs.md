@@ -43,7 +43,14 @@ next usable poll shows their deltas. Use the [demo probe](../../../examples/next
 to check exact counters, latency, restart identity, and scrape exclusion
 after upgrading Node or Next.js.
 
-## Interpret the metrics
+## Read the dashboard
+
+![StatLite dashboard for a Next.js workload showing requests, HTTP errors, average latency, V8 heap, process CPU, and a detected restart](../../images/nextjs-dashboard.webp)
+
+The screenshot shows one Next.js production process serving pages and API
+routes. Slow responses raise average latency, and the HTTP error chart
+includes exact 404s within the 4xx total. The restart card records the process
+restart and the request charts resume from a fresh counter baseline.
 
 - Completed responses include cached or static output served by this process,
   route and framework errors, redirects, and streaming responses that finish.
