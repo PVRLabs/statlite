@@ -110,13 +110,14 @@ Javalin 7.2.3 and runs outside integration CI. See the [Javalin recipe](integrat
 | Fastify | [Native](targets/fastify.md) | `fastify` |
 | Hono | [Native](targets/hono.md) | `hono` |
 | NestJS | [Via native Express or Fastify adapters](integrate/node/nestjs.md) | `express` or `fastify` |
+| Next.js App Router | [Metrics v1 recipe](integrate/node/nextjs.md) or [Caddy](targets/caddy.md) / [Traefik](targets/traefik.md) | `statlite-metrics`, `caddy`, or `traefik` |
 | AdonisJS | [Metrics v1 recipe](integrate/node/adonisjs.md) | `statlite-metrics` |
 | Vue / Nuxt | [Metrics v1 recipe](integrate/node/vue-nuxt.md) | `statlite-metrics` |
 | TanStack Start | [Metrics v1 recipe](integrate/node/tanstack-start.md) | `statlite-metrics` |
 
 Native targets read the documented Prometheus exporters directly. Metrics v1
-recipes add an application-owned JSON endpoint. The AdonisJS, Vue / Nuxt, and
-TanStack Start recipes are outside integration CI.
+recipes add an application-owned JSON endpoint. The AdonisJS, Vue / Nuxt,
+TanStack Start, and Next.js recipes are outside integration CI.
 
 The guides cover one Node.js server process per target. Hono uses
 `@hono/node-server`, and Nuxt and TanStack Start use persistent Nitro

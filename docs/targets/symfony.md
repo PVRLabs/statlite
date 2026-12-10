@@ -68,6 +68,6 @@ bundle, rebuild the Symfony cache, and remove the StatLite target. After
 restoring the exporter, send traffic and repeat inspection to establish a
 fresh baseline.
 
-[Caddy](caddy.md) and [Traefik](traefik.md) measure responses at the
+[Caddy](caddy.md#php-fpm-and-frankenphp-classic) and [Traefik](traefik.md) measure responses at the
 proxy, including errors generated there. The native target observes Symfony
 responses.

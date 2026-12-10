@@ -11,8 +11,9 @@ Start with the native target for a supported framework. StatLite polls its expor
 
 Find exporter setup and target YAML in the [native support matrix](../integrations.md). For v1, choose a guide below to expose the application-owned JSON endpoint.
 
-For StatLite-only Rust deployments, start with Metrics v1. Native Prometheus
-targets for Axum and Actix Web are planned.
+For StatLite-only Rust deployments, start with Metrics v1. StatLite v0.10.0
+adds native Prometheus targets for [Axum](../targets/axum.md) and
+[Actix Web](../targets/actix.md).
 
 For NestJS, use the [native Express or Fastify recipe](node/nestjs.md).
 
@@ -22,6 +23,7 @@ For NestJS, use the [native Express or Fastify recipe](node/nestjs.md).
 | --- | --- | --- |
 | FastAPI | [FastAPI](python/fastapi.md) | [FastAPI demo](../../examples/python-fastapi-demo/) |
 | Express | [Express](node/express.md) | [Express demo](../../examples/node-express-demo/) |
+| Next.js App Router | [Next.js](node/nextjs.md) | [Next.js demo](../../examples/nextjs-demo/) |
 | AdonisJS | [AdonisJS](node/adonisjs.md) | [AdonisJS demo](../../examples/adonisjs-demo/) |
 | TanStack Start | [TanStack Start](node/tanstack-start.md) | [TanStack Start demo](../../examples/tanstack-start-demo/) |
 | Vue/Nuxt | [Vue/Nuxt](node/vue-nuxt.md) | [Vue/Nuxt demo](../../examples/vue-nuxt-demo/) |
@@ -32,8 +34,8 @@ For NestJS, use the [native Express or Fastify recipe](node/nestjs.md).
 | Actix Web | [Actix Web](rust/actix-web.md) | [Rust demo](../../examples/rust-metrics-demo/) |
 
 These guides use `type: statlite-metrics`. The stable guide locations are suitable for linking
-from configuration tools. Each guide uses the conventional `/statlite/metrics`
-endpoint and requires an application setup step.
+from configuration tools. Most examples use the conventional
+`/statlite/metrics` endpoint. Follow the guide for the path and application setup.
 
 ## What the direct helpers add
 
@@ -74,7 +76,7 @@ provides the closest useful, low-overhead value through
 | Integration | Memory value |
 | --- | --- |
 | FastAPI and Django | Current Python allocations traced by `tracemalloc` |
-| Express, AdonisJS, TanStack Start, and Vue/Nuxt | Current V8 heap used from `process.memoryUsage().heapUsed` |
+| Express, Next.js, AdonisJS, TanStack Start, and Vue/Nuxt | Current V8 heap used from `process.memoryUsage().heapUsed` |
 | Go `net/http` and Gin | Current allocated Go heap from `runtime.MemStats.Alloc` |
 | Axum and Actix Web on Linux | Process RSS from `/proc/self/status` |
 | Spring Boot, Quarkus, and Micronaut | JVM heap used |

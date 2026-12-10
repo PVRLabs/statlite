@@ -1,0 +1,13 @@
+server:
+  listen: 127.0.0.1:9090
+
+storage:
+  sqlite_path: ./statlite.sqlite
+
+polling:
+  interval: 30s
+
+targets:
+  - name: nextjs-demo
+    type: statlite-metrics
+    url: http://127.0.0.1:3000/statlite/metrics

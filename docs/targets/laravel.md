@@ -60,6 +60,6 @@ APCu settings, and APCu capacity in the serving pool. For rollback set
 StatLite target. After restoring APCu, send traffic and repeat inspection.
 StatLite establishes a fresh baseline after the gap.
 
-[Caddy](caddy.md) and [Traefik](traefik.md) measure responses at the
+[Caddy](caddy.md#php-fpm-and-frankenphp-classic) and [Traefik](traefik.md) measure responses at the
 proxy, including errors generated there. The native target observes Laravel
 responses.

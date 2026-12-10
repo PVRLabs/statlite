@@ -1,0 +1,13 @@
+{
+  "name": "statlite-nextjs-demo",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  }
+}
