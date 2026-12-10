@@ -2,7 +2,7 @@
 
 Spring Boot Actuator is StatLite’s reference integration for application metrics
 and health. Native coverage also includes selected Java,
-Python and Node.js frameworks and HTTP reverse proxies. Application-owned
+Python, Node.js, PHP, and Rust frameworks and HTTP reverse proxies. Application-owned
 Metrics v1 recipes extend coverage to other stacks. Each guide describes its
 tested setup and available signals.
 
@@ -27,6 +27,10 @@ incompatible measurements. See the
 | [Fastify 5.6.2](targets/fastify.md) | Supported | fastify-metrics 12.1.0 | Direct metrics URL | Single process. Enable unmatched-route tracking for full 404 coverage. Use the direct scrape URL. |
 | [Hono 4.13.23](targets/hono.md) | Supported | @hono/prometheus 1.0.3 | Direct metrics URL | Single Node.js process with @hono/node-server. Register the scrape route before the metrics middleware. |
 | [NestJS 11.1.11](integrate/node/nestjs.md) | Supported | express-prom-bundle or fastify-metrics | Direct `/metrics` URL | One Node.js process using the Express or Fastify adapter and its existing target type. |
+| [Laravel 13.45.0](targets/laravel.md) | Supported | Saimaz 2.3.0 with APCu | Exact metrics URL and namespace | One FPM master. HTTP counts, exact 404, grouped errors, and average latency. |
+| [Symfony 7.4](targets/symfony.md) | Supported | Artprima 1.22.1 with APCu | Exact metrics URL and namespace | One FPM master. Grouped errors and average latency. |
+| [Axum 0.8.9](targets/axum.md) | Supported | axum-prometheus 0.10.1 | Exact metrics URL | Single process with bounded route labels. Optional Linux process metrics. |
+| [Actix Web 4.13.0](targets/actix.md) | Supported | actix-web-prom 0.10.0 | Exact metrics URL, fixed `actix` namespace | One process and one registry across workers. Optional Linux process metrics. |
 | [Caddy 2.11.4](targets/caddy.md) | Supported | Built-in per-host HTTP duration counters | Exact metrics URL plus required host | Named HTTPS site with one direct reverse proxy or direct static file serving. HTTP charts only. |
 | [Traefik 3.8.0](targets/traefik.md) | Supported | Built-in service metrics | Exact URL and service label | Proxy HTTP traffic and latency. Backend health and resources are unavailable. |
 | StatLite Metrics v1 | Supported | Fixed `statlite-metrics/v1` response | `/statlite/metrics` | Fixed producer contract for StatLite and compatible applications. See the [direct integration guides](integrate/). |
@@ -148,8 +152,8 @@ instrumentation.
 
 | Framework | Available recipe | Native Prometheus target |
 | --- | --- | --- |
-| Axum | [Metrics v1](integrate/rust/axum.md) | Planned |
-| Actix Web | [Metrics v1](integrate/rust/actix-web.md) | Planned |
+| Axum | [Metrics v1](integrate/rust/axum.md) | [Axum](targets/axum.md) |
+| Actix Web | [Metrics v1](integrate/rust/actix-web.md) | [Actix Web](targets/actix.md) |
 
 Start with Metrics v1 for StatLite-only Rust deployments. Both recipes use
 `type: statlite-metrics` and provide aggregate HTTP metrics, application-owned

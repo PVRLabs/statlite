@@ -60,7 +60,8 @@ func runInspectWithTyped(args []string, stdout, stderr io.Writer, inspectApplica
 	inspectFlags.Usage = func() {
 		printInspectHelp(stderr)
 	}
-	typed := inspectFlags.String("type", "", "inspect a specific target type (currently: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono)")
+	typed := inspectFlags.String("type", "", "inspect a specific target type (currently: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum, actix)")
+	namespace := inspectFlags.String("prometheus-namespace", "", "exact PHP exporter metric prefix")
 	djangoMode := inspectFlags.String("django-metrics-mode", "", "django-prometheus recipe: inline or separate")
 	service := inspectFlags.String("service", "", "provider-qualified service for type traefik")
 	name := inspectFlags.String("name", "", "target name (default: derived from type, host, and port)")
@@ -77,9 +78,11 @@ func runInspectWithTyped(args []string, stdout, stderr io.Writer, inspectApplica
 		}
 		return 2
 	}
-	var createSet, addSet, serviceSet, djangoModeSet bool
+	var createSet, addSet, serviceSet, djangoModeSet, namespaceSet bool
 	inspectFlags.Visit(func(option *flag.Flag) {
 		switch option.Name {
+		case "prometheus-namespace":
+			namespaceSet = true
 		case "django-metrics-mode":
 			djangoModeSet = true
 		case "service":
@@ -116,8 +119,16 @@ func runInspectWithTyped(args []string, stdout, stderr io.Writer, inspectApplica
 		fmt.Fprintln(stderr, "inspect: --django-metrics-mode requires --type django")
 		return 2
 	}
+	if namespaceSet && *typed != config.TargetTypeLaravel && *typed != config.TargetTypeSymfony {
+		fmt.Fprintln(stderr, "inspect: --prometheus-namespace requires --type laravel or --type symfony")
+		return 2
+	}
 	var result *inspect.Result
-	if *typed == config.TargetTypeDjango {
+	if *typed == config.TargetTypeSymfony {
+		result, err = inspect.Symfony(context.Background(), inspectFlags.Arg(0), *namespace)
+	} else if *typed == config.TargetTypeLaravel {
+		result, err = inspect.Laravel(context.Background(), inspectFlags.Arg(0), *namespace)
+	} else if *typed == config.TargetTypeDjango {
 		result, err = inspect.Django(context.Background(), inspectFlags.Arg(0), *djangoMode)
 	} else if *typed == config.TargetTypeTraefik {
 		result, err = inspect.Traefik(context.Background(), inspectFlags.Arg(0), *service)
@@ -363,6 +374,10 @@ Usage:
   statlite inspect --type express <metrics-url>
   statlite inspect --type fastify <metrics-url>
   statlite inspect --type hono <metrics-url>
+  statlite inspect --type laravel --prometheus-namespace <prefix> <metrics-url>
+  statlite inspect --type symfony --prometheus-namespace <prefix> <metrics-url>
+  statlite inspect --type axum <metrics-url>
+  statlite inspect --type actix <metrics-url>
   statlite inspect --type django --django-metrics-mode <inline|separate> <metrics-url>
   statlite inspect <application-url> --create-config PATH
   statlite inspect <application-url> --add-to-config PATH
@@ -395,8 +410,9 @@ Probe a supported application endpoint and print an inspection summary.
 Plain inspection is read-only and does not require or create statlite.yaml.
 --create-config PATH writes a new config only if PATH does not exist.
 --add-to-config PATH appends a target to an existing config whose last section is
-a normal targets list. Existing names and duplicate Traefik service selections
-cause an error. Other target types require a distinct endpoint.
+a normal targets list. Target names must be unique. Targets of the same type
+can share an endpoint when Traefik services differ or when Laravel or Symfony
+Prometheus namespaces differ. All other appends require a distinct endpoint.
 --name overrides the stable type-host-port name. Options may appear before
 or after the URL.
 
@@ -417,6 +433,10 @@ Use --type flask with the default prometheus-flask-exporter metrics endpoint.
 Use --type express with the default express-prom-bundle metrics endpoint.
 Use --type fastify with the fastify-metrics endpoint.
 Use --type hono with the @hono/prometheus endpoint.
+Use --type laravel with the exact Saimaz metrics URL and --prometheus-namespace.
+Use --type symfony with the exact Artprima metrics URL and --prometheus-namespace.
+Use --type axum with the exact axum-prometheus metrics URL.
+Use --type actix with the exact actix-web-prom metrics URL and actix namespace.
 Use --type django with the exact django-prometheus URL and --django-metrics-mode.`)
 }
 
@@ -435,11 +455,12 @@ type suggestedPollingConfig struct {
 }
 
 type suggestedTarget struct {
-	Name              string `yaml:"name"`
-	Type              string `yaml:"type"`
-	URL               string `yaml:"url,omitempty"`
-	Service           string `yaml:"service,omitempty"`
-	DjangoMetricsMode string `yaml:"django_metrics_mode,omitempty"`
+	Name                string `yaml:"name"`
+	Type                string `yaml:"type"`
+	URL                 string `yaml:"url,omitempty"`
+	Service             string `yaml:"service,omitempty"`
+	PrometheusNamespace string `yaml:"prometheus_namespace,omitempty"`
+	DjangoMetricsMode   string `yaml:"django_metrics_mode,omitempty"`
 }
 
 type suggestedConfig struct {
@@ -489,6 +510,14 @@ func renderInspectionWithOptions(result *inspect.Result, target suggestedTarget,
 
 func inspectionPresentation(targetType inspect.TargetType) (inspectionTargetPresentation, error) {
 	switch targetType {
+	case inspect.TargetActix:
+		return inspectionTargetPresentation{displayName: "Actix Web Metrics", targetType: config.TargetTypeActix, errorContext: "actix target"}, nil
+	case inspect.TargetAxum:
+		return inspectionTargetPresentation{displayName: "Axum Metrics", targetType: config.TargetTypeAxum, errorContext: "axum target"}, nil
+	case inspect.TargetSymfony:
+		return inspectionTargetPresentation{displayName: "Symfony Metrics", targetType: config.TargetTypeSymfony, errorContext: "symfony target"}, nil
+	case inspect.TargetLaravel:
+		return inspectionTargetPresentation{displayName: "Laravel Metrics", targetType: config.TargetTypeLaravel, errorContext: "laravel target"}, nil
 	case inspect.TargetDjango:
 		return inspectionTargetPresentation{displayName: "Django Metrics", targetType: config.TargetTypeDjango, errorContext: "django target"}, nil
 	case inspect.TargetFastify:
@@ -539,7 +568,7 @@ func renderSuggestedTargetConfig(target suggestedTarget, errorContext string) (s
 		Server:  config.ServerConfig{Listen: "127.0.0.1:9090"},
 		Storage: config.StorageConfig{SQLitePath: "./statlite.sqlite"},
 		Polling: config.PollingConfig{Interval: "30s"},
-		Targets: []config.TargetConfig{{Name: target.Name, Type: target.Type, URL: target.URL, Service: target.Service, DjangoMetricsMode: target.DjangoMetricsMode}},
+		Targets: []config.TargetConfig{{Name: target.Name, Type: target.Type, URL: target.URL, Service: target.Service, DjangoMetricsMode: target.DjangoMetricsMode, PrometheusNamespace: target.PrometheusNamespace}},
 	}
 	if err := config.Validate(&validation); err != nil {
 		return "", fmt.Errorf("%s: %w", errorContext, err)

@@ -48,6 +48,21 @@ func newCollector(target config.TargetConfig, timeout time.Duration) (monitor.Co
 		return newStatliteMetricsCollector(target, timeout)
 	case config.TargetTypeMicronaut:
 		return newMicronautCollector(target, timeout)
+	case config.TargetTypeLaravel, config.TargetTypeSymfony, config.TargetTypeAxum, config.TargetTypeActix:
+		client, err := prometheus.NewClient(timeout, collector.DirectRoutePrometheusLimits(), prometheusAuthConfig(target.Auth))
+		if err != nil {
+			return nil, fmt.Errorf("%s metrics client: %w", target.Type, err)
+		}
+		if target.Type == config.TargetTypeAxum {
+			return collector.NewAxumCollector(target.Name, target.URL, client), nil
+		}
+		if target.Type == config.TargetTypeActix {
+			return collector.NewActixCollector(target.Name, target.URL, client), nil
+		}
+		if target.Type == config.TargetTypeSymfony {
+			return collector.NewSymfonyCollector(target.Name, target.URL, target.PrometheusNamespace, client), nil
+		}
+		return collector.NewLaravelCollector(target.Name, target.URL, target.PrometheusNamespace, client), nil
 	case config.TargetTypeDjango:
 		client, err := prometheus.NewClient(timeout, prometheus.DefaultLimits, prometheusAuthConfig(target.Auth))
 		if err != nil {

@@ -169,6 +169,59 @@ the instrumented traffic seen so far. Configure Basic Auth manually for
 polling protected endpoints. See the [Fastify target guide](targets/fastify.md)
 for setup, telemetry coverage, and the request tuple limit.
 
+Laravel uses `type: laravel`, the exact Saimaz metrics URL, and a
+required `prometheus_namespace` matching `PROMETHEUS_NAMESPACE`. Use APCu
+in the serving FPM pool and keep the metrics route excluded. After sending
+application traffic, run
+`statlite inspect --type laravel --prometheus-namespace my_app http://localhost:8000/metrics`.
+See the [Laravel target guide](targets/laravel.md) for complete YAML and setup.
+
+Symfony uses `type: symfony`, the exact Artprima metrics URL and a
+`prometheus_namespace` that matches the bundle configuration.
+
+```yaml
+targets:
+  - name: symfony-app
+    type: symfony
+    url: http://localhost:8000/metrics
+    prometheus_namespace: my_app
+```
+
+Use `statlite inspect --type symfony --prometheus-namespace my_app http://localhost:8000/metrics`
+after sending application traffic. The supported Artprima profile uses
+Symfony's YAML component and APCu enabled in the serving PHP pool. Register
+the scrape route in Artprima's `ignored_routes`. StatLite selects the
+`action="all"` response histogram and grouped response counters. The histogram
+includes unmatched routes, Artprima excludes OPTIONS, and exact 404 counts
+are unavailable. Configure Basic Auth manually for protected endpoints.
+See the [Symfony target guide](targets/symfony.md) for setup and recovery.
+
+Axum uses `type: axum` and the exact metrics URL from one application
+process running the default axum-prometheus HTTP families.
+
+```yaml
+targets:
+  - name: axum-app
+    type: axum
+    url: http://localhost:3000/metrics
+```
+
+Configure the exporter to ignore the scrape route, use matched route templates,
+and label unmatched paths as `__unmatched__`. Send application traffic and
+run `statlite inspect --type axum http://localhost:3000/metrics`. If a proxy
+rewrites the scrape path, use an external path distinct from all instrumented
+application endpoint labels. Configure Basic Auth manually for protected
+endpoints. See the
+[Axum target guide](targets/axum.md) for setup, coverage, and continuity limits.
+
+Actix Web uses `type: actix` with the exact actix-web-prom metrics URL and
+the fixed `actix` namespace. Use one registry shared across workers, exclude
+the scrape route, and mask unmatched paths as `__unmatched__`. After sending
+application traffic, run `statlite inspect --type actix http://localhost:3000/metrics`.
+See the [Actix Web target guide](targets/actix.md) for setup and limits. Both
+Rust target types automatically collect optional process CPU and uptime when
+their exporter exposes the supported Linux process metrics.
+
 On success, plain `inspect` prints the recognized capabilities, a minimal
 configuration, and commands to create or add it. The suggested target gets a
 stable `<type>-<host>-<port>` name. Override it with `--name` if needed;
@@ -187,11 +240,13 @@ destination path and one confidently detected target. `--create-config PATH`
 refuses an existing path and does not create parent directories. The relative
 `storage.sqlite_path` in a newly created config resolves from the config file's
 directory. `--add-to-config PATH` requires an existing file with `targets:` as
-its last top-level section and a normal list. Duplicate target names or
-endpoint URLs are rejected. A YAML `...` document terminator also prevents
-automatic append. If an existing target's name or endpoint uses an environment
-variable, add the new target manually because `inspect` cannot safely check for
-conflicts. For other layouts, copy the suggested entry manually. Restart
+its last top-level section and a normal list. Target names must be unique.
+Targets of the same type can share an endpoint when their Traefik services
+differ or when their Laravel or Symfony `prometheus_namespace` values differ.
+All other appends require a distinct endpoint URL. A YAML `...` document
+terminator also prevents automatic append. If an existing target's name,
+endpoint, service, or namespace uses an environment variable, add the new
+target manually because `inspect` cannot safely check for conflicts. For other layouts, copy the suggested entry manually. Restart
 StatLite after adding a target so it reads the updated config.
 
 `--add-to-config` updates the file in place and does not provide atomic
@@ -271,7 +326,9 @@ targets with a compatible stored baseline use the configured interval normally.
 
 ## Targets
 
-At least one target is required. Names must be unique.
+At least one target is required. Names must be unique. Multiple Laravel
+targets can poll the same endpoint with different `prometheus_namespace`
+values. The same rule applies to multiple Symfony targets.
 
 Target URLs must use `http://` or `https://`, include a host, and omit
 fragments and embedded credentials. For exporter-specific URL requirements and complete target YAML, see [Traefik](targets/traefik.md), [FastAPI](targets/fastapi.md), [Django](targets/django.md), [Flask](targets/flask.md), [Express](targets/express.md), [Fastify](targets/fastify.md), and [Hono](targets/hono.md).

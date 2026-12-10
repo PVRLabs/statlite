@@ -48,6 +48,27 @@ func TestParseTextAndOpenMetrics(t *testing.T) {
 	}
 }
 
+func TestParseMetadataWithoutSamples(t *testing.T) {
+	for _, tc := range []struct {
+		input        string
+		format       Format
+		wantMetadata bool
+	}{
+		{"#\tHELP\trequests_total\tRequest count\n", TextFormat, true},
+		{"# TYPE\trequests_total\tcounter\n", TextFormat, true},
+		{"# UNIT\trequest_duration_seconds\tseconds\n# EOF\n", OpenMetricsFormat, true},
+		{"# comment mentioning TYPE\n", TextFormat, false},
+		{"# EOF\n", OpenMetricsFormat, false},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			stats, err := Parse(strings.NewReader(tc.input), tc.format, testLimits(), nil)
+			if err != nil || stats.Samples != 0 || stats.HasMetadata != tc.wantMetadata {
+				t.Fatalf("stats = %+v, err = %v, want zero samples and metadata = %t", stats, err, tc.wantMetadata)
+			}
+		})
+	}
+}
+
 func TestParseRejectsMalformedAndHostileInput(t *testing.T) {
 	tests := []struct {
 		name, input string

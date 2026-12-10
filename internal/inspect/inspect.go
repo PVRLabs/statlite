@@ -32,6 +32,10 @@ var errRedirectLimit = errors.New("inspect redirect limit exceeded")
 type TargetType string
 
 const (
+	TargetLaravel         TargetType = "laravel"
+	TargetSymfony         TargetType = "symfony"
+	TargetAxum            TargetType = "axum"
+	TargetActix           TargetType = "actix"
 	TargetDjango          TargetType = "django"
 	TargetFastAPI         TargetType = "fastapi"
 	TargetFlask           TargetType = "flask"
@@ -54,13 +58,14 @@ const (
 
 // Result contains only information needed to render a suggested target.
 type Result struct {
-	TargetType        TargetType
-	Endpoint          string
-	Service           string
-	DjangoMetricsMode string
-	Capabilities      []string
-	Warnings          []string
-	Status            CompatibilityStatus
+	TargetType          TargetType
+	Endpoint            string
+	Service             string
+	PrometheusNamespace string
+	DjangoMetricsMode   string
+	Capabilities        []string
+	Warnings            []string
+	Status              CompatibilityStatus
 }
 
 // FailureKind describes the small set of outcomes the command layer needs to
@@ -137,6 +142,14 @@ func Inspect(ctx context.Context, targetType TargetType, rawURL string) (*Result
 		return inspectQuarkus(ctx, rawURL)
 	case TargetMicronaut:
 		return inspectMicronaut(ctx, rawURL)
+	case TargetAxum:
+		return Axum(ctx, rawURL)
+	case TargetActix:
+		return Actix(ctx, rawURL)
+	case TargetSymfony:
+		return Symfony(ctx, rawURL, "")
+	case TargetLaravel:
+		return Laravel(ctx, rawURL, "")
 	case TargetDjango:
 		return Django(ctx, rawURL, "")
 	case TargetFlask:
@@ -154,7 +167,7 @@ func Inspect(ctx context.Context, targetType TargetType, rawURL string) (*Result
 	default:
 		return nil, &Failure{
 			Kind: FailureTypeUnsupported,
-			Err:  fmt.Errorf("unsupported inspection type %q (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono)", targetType),
+			Err:  fmt.Errorf("unsupported inspection type %q (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum, actix)", targetType),
 		}
 	}
 }
@@ -165,7 +178,7 @@ func Inspect(ctx context.Context, targetType TargetType, rawURL string) (*Result
 func inspectSpring(context.Context, string) (*Result, error) {
 	return nil, &Failure{
 		Kind: FailureTypeUnavailable,
-		Err:  errors.New("typed inspection type \"spring\" is not available (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono)"),
+		Err:  errors.New("typed inspection type \"spring\" is not available (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum, actix)"),
 	}
 }
 

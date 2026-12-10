@@ -24,6 +24,7 @@ examples/node-express-demo/node_modules/
 test/integration/express/node_modules/
 test/integration/fastify/node_modules/
 test/integration/hono/node_modules/
+test/integration/actix/target/
 examples/python-django-demo/**/__pycache__/
 test/api-automation-e2e/__pycache__/
 badger-codemap-statlite.html

@@ -435,8 +435,8 @@ func TestRunInspectTypeErrorsUseAccurateUsageMessages(t *testing.T) {
 		targetType string
 		want       string
 	}{
-		{targetType: "prometheus", want: `unsupported inspection type "prometheus" (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono)`},
-		{targetType: "spring", want: `typed inspection type "spring" is not available (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono)`},
+		{targetType: "prometheus", want: `unsupported inspection type "prometheus" (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum, actix)`},
+		{targetType: "spring", want: `typed inspection type "spring" is not available (supported: quarkus, micronaut, traefik, fastapi, django, flask, express, fastify, hono, laravel, symfony, axum, actix)`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.targetType, func(t *testing.T) {

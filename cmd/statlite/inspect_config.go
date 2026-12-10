@@ -26,7 +26,7 @@ func reorderInspectArgs(args []string) ([]string, error) {
 		if strings.HasPrefix(arg, "-") {
 			flags = append(flags, arg)
 			switch strings.TrimPrefix(strings.TrimPrefix(arg, "-"), "-") {
-			case "type", "name", "service", "django-metrics-mode", "create-config", "add-to-config":
+			case "type", "name", "service", "django-metrics-mode", "prometheus-namespace", "create-config", "add-to-config":
 				if i+1 == len(args) || strings.HasPrefix(args[i+1], "--") {
 					return nil, fmt.Errorf("%s requires a value", arg)
 				}
@@ -55,7 +55,7 @@ func suggestedInspectionTarget(result *inspect.Result, name string) (suggestedTa
 		}
 	}
 	name = strings.TrimSpace(name)
-	target := suggestedTarget{Name: name, Type: presentation.targetType, URL: result.Endpoint, Service: result.Service, DjangoMetricsMode: result.DjangoMetricsMode}
+	target := suggestedTarget{Name: name, Type: presentation.targetType, URL: result.Endpoint, Service: result.Service, DjangoMetricsMode: result.DjangoMetricsMode, PrometheusNamespace: result.PrometheusNamespace}
 	if _, err := renderSuggestedTargetConfig(target, presentation.errorContext); err != nil {
 		return suggestedTarget{}, inspectionTargetPresentation{}, err
 	}
@@ -103,6 +103,9 @@ func inspectWriteCommand(rawURL, endpoint, typed string, target suggestedTarget,
 	command := "statlite inspect " + shellQuote(rawURL)
 	if typed != "" {
 		command += " --type " + shellQuote(typed)
+	}
+	if target.PrometheusNamespace != "" {
+		command += " --prometheus-namespace " + shellQuote(target.PrometheusNamespace)
 	}
 	if target.DjangoMetricsMode != "" {
 		command += " --django-metrics-mode " + shellQuote(target.DjangoMetricsMode)
@@ -220,22 +223,27 @@ func inspectionTargetAppend(content []byte, target suggestedTarget) ([]byte, err
 			return nil, errors.New("target list indentation is inconsistent; copy the target manually")
 		}
 		var existing struct {
-			Name            string `yaml:"name"`
-			Type            string `yaml:"type"`
-			Service         string `yaml:"service"`
-			URL             string `yaml:"url"`
-			ActuatorBaseURL string `yaml:"actuator_base_url"`
+			Name                string `yaml:"name"`
+			Type                string `yaml:"type"`
+			Service             string `yaml:"service"`
+			PrometheusNamespace string `yaml:"prometheus_namespace"`
+			URL                 string `yaml:"url"`
+			ActuatorBaseURL     string `yaml:"actuator_base_url"`
 		}
 		if err := item.Decode(&existing); err != nil {
 			return nil, fmt.Errorf("cannot read existing target: %w", err)
 		}
-		if hasConfigEnvReference(existing.Name) || hasConfigEnvReference(existing.URL) || hasConfigEnvReference(existing.ActuatorBaseURL) || hasConfigEnvReference(existing.Service) {
-			return nil, errors.New("cannot safely check duplicate target names or endpoints when an existing target uses environment variables in name, url, actuator_base_url, or service; add the target manually")
+		if hasConfigEnvReference(existing.Name) || hasConfigEnvReference(existing.URL) || hasConfigEnvReference(existing.ActuatorBaseURL) || hasConfigEnvReference(existing.Service) || hasConfigEnvReference(existing.PrometheusNamespace) {
+			return nil, errors.New("cannot safely check duplicate target names or endpoints when an existing target uses environment variables in name, url, actuator_base_url, service, or prometheus_namespace; add the target manually")
 		}
 		if strings.TrimSpace(existing.Name) == strings.TrimSpace(target.Name) {
 			return nil, fmt.Errorf("target name %q already exists", target.Name)
 		}
 		if target.Type == config.TargetTypeTraefik && existing.Type == target.Type && existing.Service != target.Service {
+			continue
+		}
+		if (target.Type == config.TargetTypeLaravel || target.Type == config.TargetTypeSymfony) && existing.Type == target.Type &&
+			existing.PrometheusNamespace != target.PrometheusNamespace {
 			continue
 		}
 		for _, endpoint := range []string{existing.URL, existing.ActuatorBaseURL} {

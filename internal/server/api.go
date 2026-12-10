@@ -140,7 +140,7 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cpuUnit := "ratio"
-	if target.Metadata.Type == config.TargetTypeStatliteMetrics || target.Metadata.Type == config.TargetTypeFastAPI || target.Metadata.Type == config.TargetTypeDjango || target.Metadata.Type == config.TargetTypeFlask || target.Metadata.Type == config.TargetTypeExpress || target.Metadata.Type == config.TargetTypeFastify || target.Metadata.Type == config.TargetTypeHono {
+	if target.Metadata.Type == config.TargetTypeStatliteMetrics || target.Metadata.Type == config.TargetTypeFastAPI || target.Metadata.Type == config.TargetTypeDjango || target.Metadata.Type == config.TargetTypeFlask || target.Metadata.Type == config.TargetTypeExpress || target.Metadata.Type == config.TargetTypeFastify || target.Metadata.Type == config.TargetTypeHono || target.Metadata.Type == config.TargetTypeAxum || target.Metadata.Type == config.TargetTypeActix {
 		cpuUnit = "cores"
 	}
 	storage.ConfigureDashboardCPU(series, cpuUnit)
