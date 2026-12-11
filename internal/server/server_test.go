@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1171,6 +1172,19 @@ func TestHandleSeriesSerializesHostResourceFields(t *testing.T) {
 	assertServerFloatPointer(t, "host_disk_used_bytes", point.HostDiskUsedBytes, 40)
 	assertServerFloatPointer(t, "host_disk_total_bytes", point.HostDiskTotalBytes, 200)
 	assertServerFloatPointer(t, "host_disk_usage", point.HostDiskUsage, 0.2)
+
+	summaryResponse, err := http.Get(server.URL + "/api/summary?range=1h&current=true")
+	if err != nil {
+		t.Fatalf("summary request: %v", err)
+	}
+	defer summaryResponse.Body.Close()
+	var summary SummaryResponse
+	if err := json.NewDecoder(summaryResponse.Body).Decode(&summary); err != nil {
+		t.Fatalf("decode summary: %v", err)
+	}
+	if summary.CurrentHostDisk == nil || *summary.CurrentHostDisk != (storage.HostDiskCurrent{UsedBytes: 40, TotalBytes: 200, Usage: 0.2}) {
+		t.Fatalf("summary current disk = %+v", summary.CurrentHostDisk)
+	}
 }
 
 func assertServerFloatPointer(t *testing.T, name string, got *float64, want float64) {
@@ -2759,6 +2773,15 @@ func TestHandleSeriesLongRangeSamplingKeepsNativeLatest(t *testing.T) {
 			}
 			if series.LatestPoint == nil || series.LatestPoint.Requests == nil || *series.LatestPoint.Requests != 145 {
 				t.Fatalf("latest=%+v", series.LatestPoint)
+			}
+			response = httptest.NewRecorder()
+			app.httpServer.Handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/summary?current=true&"+tc.query, nil))
+			var summary SummaryResponse
+			if err := json.Unmarshal(response.Body.Bytes(), &summary); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(summary.LatestPoint, series.LatestPoint) {
+				t.Fatalf("summary latest=%+v, series latest=%+v", summary.LatestPoint, series.LatestPoint)
 			}
 		})
 	}

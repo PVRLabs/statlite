@@ -741,21 +741,37 @@ test("stale refresh responses cannot replace the current target", async () => {
   dashboard.state.charts = chartStubs();
   dashboard.state.target = "alpha";
   dashboard.state.range = "1h";
-  dashboard.state.refreshID = 0;
-  dashboard.state.refreshController = null;
+  dashboard.state.currentRequest = null;
+  dashboard.state.historyRequest = null;
+  dashboard.state.historyDue = 0;
+  dashboard.state.selectionQuery = "";
 
   try {
+    dashboard.state.target = "stale";
+    const staleCurrent = dashboard.refresh();
+    dashboard.state.target = "alpha";
     const first = dashboard.refresh();
+    const superseded = pending.splice(0, 2);
+    assert.ok(superseded.every(request => request.signal.aborted));
+    resolveCurrent(superseded, "stale");
+    await staleCurrent;
+    assert.equal(dashboard.state.target, "alpha");
+    resolveCurrent(pending.slice(0, 2), "alpha");
+    await new Promise(setImmediate);
+    const oldHistory = pending[2];
+    assert.match(oldHistory.path, /series.*target=alpha&range=1h/);
     dashboard.state.target = "beta";
     dashboard.state.range = "7d";
     const second = dashboard.refresh();
-    assert.equal(pending[0].signal.aborted, true);
-    assert.match(pending[0].path, /target=alpha&range=1h/);
+    assert.equal(oldHistory.signal.aborted, true);
     assert.match(pending[3].path, /target=beta&range=7d/);
-    resolveRefresh(pending.splice(3, 3), "beta");
+    resolveCurrent(pending.slice(3, 5), "beta");
+    await new Promise(setImmediate);
+    resolveResponse(pending[5], { points: [{ requests: 2 }] });
     await second;
-    resolveRefresh(pending.splice(0, 3), "alpha");
+    resolveResponse(oldHistory, { points: [{ requests: 9 }] });
     await first;
+    assert.deepEqual(dashboard.state.charts.requests.data.datasets[0].data, [2]);
     assert.equal(dashboard.state.target, "beta");
   } finally {
     global.document = originalDocument;
@@ -809,7 +825,7 @@ test("Attention dismissal survives unknown evidence and rearms only on a confirm
   assert.equal(strip.hidden, false);
 });
 
-test("dashboard initializes Attention from its markup and shares the refresh timer", async (t) => {
+test("dashboard initializes Attention from its markup and refreshes it with current status", async (t) => {
   const previous = { document: global.document, window: global.window, fetch: global.fetch, Chart: global.Chart };
   const pending = [];
   const timers = [];
@@ -830,7 +846,7 @@ test("dashboard initializes Attention from its markup and shares the refresh tim
       const target = new URL(path, "http://test").searchParams.get("target");
       const payload = path.startsWith("/api/summary") ? {
         selected_target: { name: target }, targets: [], latest: {},
-        monitor: { last_successful_poll_at: "2026-11-20T12:10:00Z" }
+        latest_point: { requests: 1 }, monitor: { last_successful_poll_at: "2026-11-20T12:10:00Z" }
       } : path.startsWith("/api/series") ? { points: [{ timestamp: "2026-11-20T12:10:00Z", requests: 1 }] } : [];
       return Promise.resolve({ ok: true, json: async () => payload });
     }
@@ -888,7 +904,7 @@ test("dashboard initializes Attention from its markup and shares the refresh tim
   await dashboard.refresh(false);
   assert.match(document.getElementById("app-status").innerHTML, /API error/);
   assert.equal(strip.hidden, true);
-  assert.equal(stale.signal.aborted, false);
+  assert.equal(stale.signal.aborted, true);
   await respond(stale, attentionWarning("beta"));
   assert.equal(strip.hidden, true);
 
@@ -954,7 +970,7 @@ test("dashboard initializes and recovers without Attention markup", async (t) =>
       const target = url.searchParams.get("target");
       const payload = url.pathname === "/api/summary" ? {
         selected_target: { name: target }, targets: [], latest: { status: "success" },
-        monitor: { last_successful_poll_at: "2026-11-20T12:10:00Z" }
+        latest_point: { requests: 1 }, monitor: { last_successful_poll_at: "2026-11-20T12:10:00Z" }
       } : url.pathname === "/api/series" ? { points: [{ timestamp: "2026-11-20T12:10:00Z", requests: 1 }] } : [];
       return { ok: true, json: async () => payload };
     }
@@ -972,17 +988,196 @@ test("dashboard initializes and recovers without Attention markup", async (t) =>
   await new Promise(setImmediate);
   assert.equal(dashboard.state.target, "beta");
 
+  let now = dashboard.state.historyDue;
+  t.mock.method(Date, "now", () => now);
   failDashboard = true;
   timers.at(-1).callback();
   await new Promise(setImmediate);
   assert.match(document.getElementById("app-status").innerHTML, /API error/);
 
+  now += 30000;
   failDashboard = false;
   timers.at(-1).callback();
   await new Promise(setImmediate);
   assert.doesNotMatch(document.getElementById("app-status").innerHTML, /API error/);
   assert.equal(timers.at(-1).delay, 30000);
-  assert.deepEqual(requests, Array.from({ length: 4 }, () => ["/api/summary", "/api/series", "/api/events"]).flat());
+  assert.deepEqual(requests, Array.from({ length: 4 }, () => ["/api/summary", "/api/events", "/api/series"]).flat());
+});
+
+test("all history ranges refresh at their cadence while current data updates every tick", async (t) => {
+  const previous = { document: global.document, window: global.window, fetch: global.fetch };
+  const document = dashboardDocument();
+  let now = 100000;
+  let timer;
+  let polls = 0;
+  let history = 0;
+  Object.assign(global, {
+    document,
+    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    async fetch(path) {
+      let payload = [];
+      if (path.startsWith("/api/summary")) {
+        assert.match(path, /current=true/);
+        polls++;
+        payload = {
+          selected_target: { name: "alpha" },
+          monitor: { last_successful_poll_at: "2026-11-20T12:10:00Z" },
+          latest: { status: "ok", id: 1, result: { samples: [{ key: "process_cpu_usage", value: polls }] } },
+          latest_point: { requests: 1, process_cpu_usage: polls },
+          current_host_disk: { used_bytes: polls * 1024 ** 3, total_bytes: 100 * 1024 ** 3, usage: polls / 100 }
+        };
+      } else if (path.startsWith("/api/series")) {
+        ++history;
+        payload = { points: [{ requests: history }] };
+      }
+      return { ok: true, json: async () => payload };
+    }
+  });
+  t.after(() => Object.assign(global, previous));
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(global, "setTimeout", (callback, delay) => {
+    assert.equal(delay, 30000);
+    timer = callback;
+  });
+  t.mock.method(global, "clearTimeout", () => {});
+  dashboard.state.target = "alpha";
+  dashboard.state.charts = chartStubs();
+
+  for (const [range, ticks] of Object.entries({ "1h": 1, "24h": 1, "7d": 2, "30d": 4, "90d": 10 })) {
+    dashboard.state.range = range;
+    await dashboard.refresh(false);
+    const initialHistory = history;
+    const initialPolls = polls;
+    for (let tick = 1; tick <= ticks; tick++) {
+      now += 30000;
+      timer();
+      await new Promise(setImmediate);
+      assert.equal(polls, initialPolls + tick);
+      assert.equal(history, initialHistory + Number(tick === ticks));
+      assert.ok(document.getElementById("host-disk-note").textContent.includes(polls + ".0 GB /"));
+      assert.match(document.getElementById("latest-json").textContent, new RegExp('"value": ' + polls));
+    }
+  }
+  now += 30000;
+  document.hidden = true;
+  const counts = [polls, history];
+  timer();
+  await new Promise(setImmediate);
+  assert.deepEqual([polls, history], counts);
+  document.hidden = false;
+  await dashboard.refreshWhenVisible();
+  assert.deepEqual([polls, history], counts.map(count => count + 1));
+});
+
+test("a slow history request leaves status free to refresh and retries after failure", async (t) => {
+  const previous = { document: global.document, window: global.window, fetch: global.fetch };
+  const document = dashboardDocument(false);
+  let timer;
+  let now = 100000;
+  let polls = 0;
+  const history = [];
+  Object.assign(global, {
+    document,
+    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    async fetch(path) {
+      if (path.startsWith("/api/series")) {
+        return new Promise((resolve, reject) => history.push({ resolve, reject }));
+      }
+      const payload = path.startsWith("/api/summary") ? {
+        selected_target: { name: "alpha" },
+        monitor: { last_successful_poll_at: "2026-11-20T12:10:00Z" },
+        latest: { poll: ++polls }
+      } : [];
+      // The first poll has yet to produce a usable chart point.
+      if (payload.latest && polls > 1) payload.latest_point = { requests: 1 };
+      return { ok: true, json: async () => payload };
+    }
+  });
+  t.after(() => Object.assign(global, previous));
+  t.mock.method(Date, "now", () => now);
+  t.mock.method(global, "setTimeout", (callback, delay) => { timer = { callback, delay }; });
+  t.mock.method(global, "clearTimeout", () => {});
+  dashboard.state.charts = chartStubs();
+  dashboard.state.target = "alpha";
+  dashboard.state.range = "90d";
+  const initial = dashboard.refresh();
+  await new Promise(setImmediate);
+  assert.equal(timer.delay, 1500);
+  assert.equal(history.length, 1);
+  now += timer.delay;
+  timer.callback();
+  await new Promise(setImmediate);
+  assert.equal(timer.delay, 30000);
+  assert.match(document.getElementById("latest-json").textContent, /"poll": 2/);
+  assert.equal(history.length, 1);
+  history[0].reject(new Error("history unavailable"));
+  await initial;
+  assert.doesNotMatch(document.getElementById("app-status").innerHTML, /API error/);
+  now += timer.delay;
+  timer.callback();
+  await new Promise(setImmediate);
+  assert.equal(history.length, 2);
+  resolveResponse(history[1], { points: [{ requests: 2 }] });
+  await new Promise(setImmediate);
+  assert.deepEqual(dashboard.state.charts.requests.data.datasets[0].data, [2]);
+});
+
+test("history and events report failures and only retain data for the current selection", async (t) => {
+  const previous = { document: global.document, window: global.window, fetch: global.fetch };
+  const document = dashboardDocument(false);
+  let failDetails = false;
+  Object.assign(global, {
+    document,
+    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    async fetch(path) {
+      if (path.startsWith("/api/summary")) {
+        return { ok: true, json: async () => ({
+          selected_target: { name: "alpha" },
+          latest: { status: "ok" },
+          latest_point: { requests: 1 },
+          monitor: { last_successful_poll_at: "2026-12-11T12:00:00Z" }
+        }) };
+      }
+      if (failDetails) return { ok: false, status: 503 };
+      return { ok: true, json: async () => path.startsWith("/api/series") ? { points: [{ requests: 2 }] } : [] };
+    }
+  });
+  t.after(() => Object.assign(global, previous));
+  dashboard.state.charts = chartStubs();
+  dashboard.state.target = "alpha";
+  const data = () => dashboard.state.charts.requests.data.datasets[0].data;
+  const events = document.getElementById("events");
+  const historyStatus = document.getElementById("history-status");
+  const eventsStatus = document.getElementById("events-status");
+
+  await dashboard.refresh();
+  assert.deepEqual(data(), [2]);
+  assert.match(events.innerHTML, /No recent events/);
+
+  failDetails = true;
+  await dashboard.refresh();
+  assert.deepEqual(data(), [2]);
+  assert.match(events.innerHTML, /No recent events/);
+  assert.match(historyStatus.textContent, /Showing the last loaded history/);
+  assert.match(eventsStatus.textContent, /Could not refresh recent events/);
+  assert.doesNotMatch(document.getElementById("app-status").innerHTML, /API error/);
+
+  dashboard.state.range = "7d";
+  const changed = dashboard.refresh();
+  assert.deepEqual(data(), []);
+  assert.equal(events.innerHTML, "");
+  assert.match(historyStatus.textContent, /Loading/);
+  assert.match(eventsStatus.textContent, /Loading/);
+  await changed;
+  assert.equal(historyStatus.textContent, "Could not load chart history.");
+  assert.match(eventsStatus.textContent, /Could not refresh recent events/);
+
+  failDetails = false;
+  await dashboard.refresh();
+  assert.deepEqual(data(), [2]);
+  assert.match(events.innerHTML, /No recent events/);
+  assert.equal(historyStatus.textContent, "");
+  assert.equal(eventsStatus.textContent, "");
 });
 
 function chartStubs() {
@@ -1042,10 +1237,13 @@ function targetSummary(healthStatus, pollStatus, consecutiveFailures = 0) {
   };
 }
 
-function resolveRefresh(requests, target) {
-  const summary = { selected_target: { name: target }, targets: [], monitor: {}, latest: {} };
-  const values = [summary, { points: [] }, []];
-  requests.forEach((request, index) => request.resolve({ ok: true, json: () => Promise.resolve(values[index]) }));
+function resolveResponse(request, payload) {
+  request.resolve({ ok: true, json: async () => payload });
+}
+
+function resolveCurrent(requests, target) {
+  resolveResponse(requests[0], { selected_target: { name: target }, targets: [], monitor: {}, latest: {} });
+  resolveResponse(requests[1], []);
 }
 
 function resetDashboardState() {
@@ -1054,8 +1252,10 @@ function resetDashboardState() {
   dashboard.state.countInterval = "since previous poll";
   dashboard.state.target = "";
   dashboard.state.charts = {};
-  dashboard.state.refreshID = 0;
-  dashboard.state.refreshController = null;
+  dashboard.state.currentRequest = null;
+  dashboard.state.historyRequest = null;
+  dashboard.state.historyDue = 0;
+  dashboard.state.selectionQuery = "";
   dashboard.state.refreshTimer = null;
   dashboard.state.startupRefreshStartedAtByTarget = Object.create(null);
   dashboard.state.renderedSeriesQuery = "";

@@ -564,9 +564,11 @@ pre {
   color: var(--text);
   font-size: 12px;
 }
-.empty {
-  margin-top: 12px;
+.empty, .refresh-status {
   color: var(--muted);
+}
+.empty, .refresh-status:not(:empty) {
+  margin-top: 12px;
 }
 @media (max-width: 1100px) {
   .status-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -639,6 +641,7 @@ pre {
   </section>
 
 {{dashboard_attention}}
+  <div id="history-status" class="refresh-status" role="status"></div>
   <section id="metrics-section" class="capability-section" aria-label="Application and process metrics">
     <h2 id="application-heading">Application</h2>
     <div class="chart-grid">
@@ -681,7 +684,8 @@ pre {
   <section class="lower">
     <div class="section">
       <h2>Recent events</h2>
-      <div id="events" class="events"><div class="empty">...</div></div>
+      <div id="events-status" class="refresh-status" role="status"></div>
+      <div id="events" class="events"></div>
     </div>
     <div class="section">
       <h2>Latest snapshot</h2>

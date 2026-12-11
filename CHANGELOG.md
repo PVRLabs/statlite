@@ -6,6 +6,10 @@ a fallback when a section is missing.
 
 ## Unreleased
 
+- Refresh dashboard history according to the selected range. The 1h and 24h
+  charts refresh every 30 seconds, 7d every minute, 30d every two minutes, and
+  90d every five minutes. Current status, latest readings, Attention, and
+  recent events still refresh every 30 seconds.
 - Accelerate long-range dashboard queries with a covering SQLite index. On a
   single-vCPU Linux VM with 512 MiB RAM and no swap, median warm 90-day query
   latency fell from 503 ms to 58 ms (8.7× faster) compared with the optimized

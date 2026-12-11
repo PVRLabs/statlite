@@ -29,10 +29,12 @@ type SummaryResponse struct {
 	// LatestRestart is the newest restart_detected timestamp in the selected
 	// dashboard range (same range query params as series/events). Kept separate
 	// from /api/events so the Recent events LIMIT does not hide restarts.
-	LatestRestart        *time.Time `json:"latest_restart,omitempty"`
-	LatestRestartStatus  string     `json:"latest_restart_status"`
-	MetricsV1Integration string     `json:"metrics_v1_integration,omitempty"`
-	Now                  time.Time  `json:"now"`
+	LatestRestart        *time.Time               `json:"latest_restart,omitempty"`
+	LatestRestartStatus  string                   `json:"latest_restart_status"`
+	MetricsV1Integration string                   `json:"metrics_v1_integration,omitempty"`
+	LatestPoint          *storage.SeriesPoint     `json:"latest_point,omitempty"`
+	CurrentHostDisk      *storage.HostDiskCurrent `json:"current_host_disk,omitempty"`
+	Now                  time.Time                `json:"now"`
 }
 
 func (s *Server) handleDebugPollNow(w http.ResponseWriter, r *http.Request) {
@@ -84,7 +86,7 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 	if start, end, _, err := parseRangeAt(r, s.now()); err != nil {
 		resp.LatestRestartStatus = restartStatusInvalidRange
 	} else {
-		start, _, _ = s.clampToRetention(start)
+		start, cutoff, clamped := s.clampToRetention(start)
 		if start.Before(end) {
 			restart, err := target.Monitor.LatestEventByType(r.Context(), monitor.EventTypeRestartDetected, start, end)
 			if err != nil {
@@ -93,6 +95,16 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 				ts := restart.Timestamp.UTC()
 				resp.LatestRestart = &ts
 				resp.LatestRestartStatus = restartStatusFound
+			}
+			if r.URL.Query().Get("current") == "true" {
+				if current, err := target.Monitor.DashboardCurrent(r.Context(), start, end); err == nil {
+					storage.ConfigureDashboardCPU(current, dashboardCPUUnit(target.Metadata.Type))
+					if clamped {
+						clearCutoffCounterBaseline(current, cutoff)
+					}
+					resp.LatestPoint = current.LatestPoint
+					resp.CurrentHostDisk = current.CurrentHostDisk
+				}
 			}
 		}
 	}
@@ -139,11 +151,7 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, fmt.Sprintf("target %q: %v", target.Metadata.Name, err), http.StatusInternalServerError)
 		return
 	}
-	cpuUnit := "ratio"
-	if target.Metadata.Type == config.TargetTypeStatliteMetrics || target.Metadata.Type == config.TargetTypeFastAPI || target.Metadata.Type == config.TargetTypeDjango || target.Metadata.Type == config.TargetTypeFlask || target.Metadata.Type == config.TargetTypeExpress || target.Metadata.Type == config.TargetTypeFastify || target.Metadata.Type == config.TargetTypeHono || target.Metadata.Type == config.TargetTypeAxum || target.Metadata.Type == config.TargetTypeActix {
-		cpuUnit = "cores"
-	}
-	storage.ConfigureDashboardCPU(series, cpuUnit)
+	storage.ConfigureDashboardCPU(series, dashboardCPUUnit(target.Metadata.Type))
 	if clamped {
 		clearCutoffCounterBaseline(series, cutoff)
 	}
@@ -153,6 +161,17 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 		series = storage.AggregateSeries(series, bucket)
 	}
 	writeJSON(w, http.StatusOK, series)
+}
+
+func dashboardCPUUnit(targetType string) string {
+	switch targetType {
+	case config.TargetTypeStatliteMetrics, config.TargetTypeFastAPI, config.TargetTypeDjango,
+		config.TargetTypeFlask, config.TargetTypeExpress, config.TargetTypeFastify,
+		config.TargetTypeHono, config.TargetTypeAxum, config.TargetTypeActix:
+		return "cores"
+	default:
+		return "ratio"
+	}
 }
 
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {

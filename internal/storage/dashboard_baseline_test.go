@@ -87,7 +87,7 @@ func TestDashboardLatestReusesPreWindowBaseline(t *testing.T) {
 			}
 			defer tx.Rollback()
 			q := &dashboardBaselineReads{seriesQuerier: tx}
-			got, err := s.dashboardSeries(t.Context(), q, "app", start, latest.Add(time.Minute), 30*time.Minute)
+			got, err := s.dashboardSeries(t.Context(), q, "app", start, latest.Add(time.Minute), 30*time.Minute, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -258,7 +258,7 @@ func TestDashboardSeriesCounterBaselineDemand(t *testing.T) {
 			want.LatestPoint, want.CurrentHostDisk, want.FirstPollID = raw.LatestPoint, raw.CurrentHostDisk, raw.FirstPollID
 
 			q := &dashboardBaselineReads{seriesQuerier: s.db}
-			got, err := s.dashboardSeries(t.Context(), q, "app", start, end, bucket)
+			got, err := s.dashboardSeries(t.Context(), q, "app", start, end, bucket, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -381,7 +381,7 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 	}
 
 	dashboard := &dashboardBaselineReads{seriesQuerier: s.db}
-	sampled, err := s.dashboardSeries(ctx, dashboard, "app", start, end, 6*time.Hour)
+	sampled, err := s.dashboardSeries(ctx, dashboard, "app", start, end, 6*time.Hour, false)
 	if err != nil {
 		t.Fatal(err)
 	}

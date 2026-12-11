@@ -16,13 +16,26 @@ from the same application run. At poll resolution, the count is plotted at the
 later poll. A prior reading can come from before the selected range, so the
 first displayed count can include earlier activity.
 
-| Range | Chart resolution |
-| --- | --- |
-| 1h | Individual polls |
-| 24h | 5-minute buckets using all available polls |
-| 7d | 30-minute buckets, normally using the first and last polls in each bucket for each application run |
-| 30d | 2-hour buckets, normally using the first and last polls in each bucket for each application run |
-| 90d | 6-hour buckets, normally using the first and last polls in each bucket for each application run |
+| Range | Chart resolution | Chart refresh interval |
+| --- | --- | --- |
+| 1h | Individual polls | 30 seconds |
+| 24h | 5-minute buckets using all available polls | 30 seconds |
+| 7d | 30-minute buckets, normally using the first and last polls in each bucket for each application run | 1 minute |
+| 30d | 2-hour buckets, normally using the first and last polls in each bucket for each application run | 2 minutes |
+| 90d | 6-hour buckets, normally using the first and last polls in each bucket for each application run | 5 minutes |
+
+The dashboard loads charts when you open it or change the target or range.
+While the tab is visible, current status, latest runtime readings, current disk
+usage, Attention, and recent events refresh every 30 seconds. The dashboard
+also checks more frequently for the first usable readings during startup.
+Periodic refresh pauses in hidden tabs and resumes with a fresh load when you
+return. Chart refresh continues as the time window moves, even between polls.
+If a refresh fails, the dashboard marks the affected section and keeps any
+data already loaded for that target and range.
+
+The dashboard requests the native latest point and current disk usage via
+`/api/summary?current=true`. This opt-in adds `latest_point` and
+`current_host_disk` when readings are available in the selected range.
 
 Buckets align to UTC clock boundaries. The first partial bucket is labeled
 with the effective range start. If no bucket contains multiple chart points,

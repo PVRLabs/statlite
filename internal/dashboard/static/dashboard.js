@@ -5,8 +5,10 @@ const state = {
   countInterval: "since previous poll",
   target: "",
   charts: {},
-  refreshID: 0,
-  refreshController: null,
+  currentRequest: null,
+  historyRequest: null,
+  historyDue: 0,
+  selectionQuery: "",
   refreshTimer: null,
   startupRefreshStartedAtByTarget: Object.create(null),
   attentionEnabled: false,
@@ -19,6 +21,7 @@ const state = {
 };
 
 const NORMAL_REFRESH_INTERVAL = 30000;
+const HISTORY_INTERVALS = { "1h": 30000, "24h": 30000, "7d": 60000, "30d": 120000, "90d": 300000 };
 const STARTUP_REFRESH_INTERVAL = 1500;
 const STARTUP_REFRESH_WINDOW = 10000;
 
@@ -209,54 +212,113 @@ function diskOptions() {
   return options;
 }
 
-async function refresh(includeAttention = true) {
+async function refresh(includeAttention = true, forceHistory = true) {
+  if (document.hidden) return;
+  const query = selectedQuery();
+  if (state.currentRequest?.query === query) return;
+  state.currentRequest?.controller?.abort();
+  if (state.historyRequest && state.historyRequest.query !== query) {
+    state.historyRequest.controller?.abort();
+    state.historyRequest = null;
+  }
+  if (state.selectionQuery !== query) {
+    state.selectionQuery = query;
+    state.historyDue = 0;
+    state.renderedSeriesQuery = "";
+    renderSeries({ points: [] });
+    document.getElementById("host-disk-note").textContent = "";
+    document.getElementById("events").innerHTML = "";
+    setText("history-status", "Loading chart history…");
+    setText("events-status", "Loading recent events…");
+  }
   if (state.attentionEnabled && state.attentionTarget !== state.target) {
     cancelAttentionRequest();
     hideAttention();
   }
-  if (state.refreshTimer !== null) {
-    clearTimeout(state.refreshTimer);
-    state.refreshTimer = null;
-  }
-  if (state.refreshController) state.refreshController.abort();
-  const controller = typeof AbortController === "undefined" ? null : new AbortController();
-  state.refreshController = controller;
-  const refreshID = ++state.refreshID;
-  try {
-    const query = selectedQuery();
-    const [summary, series, events] = await Promise.all([
-      fetchJSON("/api/summary" + query, controller && controller.signal),
-      fetchJSON("/api/series" + query, controller && controller.signal),
-      fetchJSON("/api/events" + query + "&limit=20", controller && controller.signal)
-    ]);
-    if (refreshID !== state.refreshID) return;
-    state.target = (summary.selected_target && summary.selected_target.name) || state.target;
-    updateURL();
-    renderSummary(summary);
-    if (shouldRenderSeries(query, series)) {
-      renderSeries(series);
-      state.renderedSeriesQuery = query;
-    }
-    renderEvents(events);
-    document.getElementById("latest-json").textContent = JSON.stringify(summary.latest || {}, null, 2);
-    scheduleNextRefresh(summary, series);
-    if (state.attentionEnabled) {
-      const targetChanged = state.attentionTarget !== state.target;
-      if (targetChanged) hideAttention();
-      if (includeAttention || targetChanged || state.attentionDashboardFailed) {
-        state.attentionDashboardFailed = false;
-        state.attentionTarget = state.target;
-        void refreshAttention(state.target);
-      }
-    }
-  } catch (error) {
-    if (refreshID !== state.refreshID) return;
+  clearTimeout(state.refreshTimer);
+  state.refreshTimer = null;
+  const request = { query, controller: createRequestController() };
+  state.currentRequest = request;
+  const startedAt = Date.now();
+  const signal = request.controller?.signal;
+  const isCurrent = () => state.currentRequest === request && selectedQuery() === query;
+
+  // Render current status as soon as it is available. Let these short reads
+  // finish before starting history so they get first use of SQLite.
+  const [summaryResult] = await Promise.allSettled([
+    fetchJSON("/api/summary" + query + "&current=true", signal).then((summary) => {
+      if (!isCurrent()) return;
+      renderSummary(summary);
+      setCurrentResourceNote("host-disk-note", summary.current_host_disk, "Disk");
+      document.getElementById("latest-json").textContent = JSON.stringify(summary.latest || {}, null, 2);
+      return summary;
+    }),
+    fetchJSON("/api/events" + query + "&limit=20", signal).then((events) => {
+      if (!isCurrent()) return;
+      renderEvents(events);
+      document.getElementById("events-status").textContent = "";
+    }).catch(() => {
+      if (isCurrent()) setText("events-status", "Could not refresh recent events.");
+    })
+  ]);
+  if (!isCurrent()) return;
+  state.currentRequest = null;
+  const summary = summaryResult.value;
+  if (summaryResult.status === "rejected") {
     if (state.attentionEnabled) {
       state.attentionDashboardFailed = true;
+      cancelAttentionRequest();
       hideAttention();
     }
-    renderError(error);
-    scheduleNextRefresh(null, null);
+    renderError(summaryResult.reason);
+  } else {
+    state.target = summary.selected_target?.name || state.target;
+    state.selectionQuery = selectedQuery();
+    updateURL();
+    if (state.attentionEnabled && (includeAttention || state.attentionTarget !== state.target || state.attentionDashboardFailed)) {
+      state.attentionDashboardFailed = false;
+      state.attentionTarget = state.target;
+      void refreshAttention(state.target);
+    }
+  }
+  const latestPoint = summary?.latest_point;
+  const delay = nextRefreshDelay(summary, latestPoint ? { points: [latestPoint] } : null);
+  scheduleNextRefresh(delay);
+  if (!document.hidden && (forceHistory || startedAt >= state.historyDue)) {
+    await refreshHistory(startedAt);
+  }
+}
+
+function createRequestController() {
+  return typeof AbortController === "undefined" ? null : new AbortController();
+}
+
+async function refreshHistory(startedAt) {
+  const query = selectedQuery();
+  if (state.historyRequest?.query === query) return;
+  const request = { query, controller: createRequestController() };
+  state.historyRequest = request;
+  state.historyDue = startedAt + HISTORY_INTERVALS[state.range];
+  const isCurrent = () => state.historyRequest === request && selectedQuery() === query;
+  try {
+    const series = await fetchJSON("/api/series" + query, request.controller?.signal);
+    if (!isCurrent()) return;
+    if (shouldRenderSeries(query, series)) {
+      renderSeries(series);
+      if ((series.points || []).length) state.renderedSeriesQuery = query;
+      document.getElementById("history-status").textContent = "";
+    } else {
+      setText("history-status", "No new chart data. Showing the last loaded history.");
+    }
+  } catch {
+    if (isCurrent()) {
+      state.historyDue = 0;
+      setText("history-status", state.renderedSeriesQuery === query
+        ? "Could not refresh chart history. Showing the last loaded history."
+        : "Could not load chart history.");
+    }
+  } finally {
+    if (state.historyRequest === request) state.historyRequest = null;
   }
 }
 
@@ -267,8 +329,8 @@ function cancelAttentionRequest() {
 }
 
 async function refreshAttention(target) {
-  cancelAttentionRequest();
-  const controller = typeof AbortController === "undefined" ? null : new AbortController();
+  if (state.attentionRequest) return;
+  const controller = createRequestController();
   const request = { controller };
   state.attentionRequest = request;
   const canRender = () => state.attentionRequest === request &&
@@ -375,12 +437,10 @@ function hasUsableSeries(summary, series) {
   return capabilities.application || capabilities.process || capabilities.host;
 }
 
-function scheduleNextRefresh(summary, series) {
-  if (state.refreshTimer !== null) clearTimeout(state.refreshTimer);
-  const delay = nextRefreshDelay(summary, series);
+function scheduleNextRefresh(delay) {
   state.refreshTimer = setTimeout(() => {
     state.refreshTimer = null;
-    refreshWhenVisible(delay === NORMAL_REFRESH_INTERVAL);
+    refreshWhenVisible(delay === NORMAL_REFRESH_INTERVAL, delay < NORMAL_REFRESH_INTERVAL);
   }, delay);
 }
 
@@ -707,7 +767,6 @@ function renderSeries(series) {
   setNote("requests-note", capabilities.requests);
   setNote("errors-note", capabilities.errors);
   setNote("latency-note", capabilities.latency);
-  setCurrentResourceNote("host-disk-note", series.current_host_disk, "Disk");
 }
 
 // Retain displayed charts if a periodic refresh temporarily returns no points
@@ -1045,9 +1104,9 @@ function initializeFromURL() {
   renderRangeSelection();
 }
 
-function refreshWhenVisible(includeAttention = true) {
+function refreshWhenVisible(includeAttention = true, forceHistory = true) {
   if (document.hidden) return;
-  return refresh(includeAttention);
+  return refresh(includeAttention, forceHistory);
 }
 
 function initDashboard() {

@@ -332,7 +332,7 @@ func TestDashboardSeriesReadSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
-	got, err := s.dashboardSeries(t.Context(), q, "app", start, end, 30*time.Minute)
+	got, err := s.dashboardSeries(t.Context(), q, "app", start, end, 30*time.Minute, false)
 	if err != nil {
 		t.Fatal(err)
 	}

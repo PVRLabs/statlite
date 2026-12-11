@@ -29,6 +29,15 @@ func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, e
 	if bucket != 30*time.Minute && bucket != 2*time.Hour && bucket != 6*time.Hour {
 		return s.Series(ctx, targetName, start, end)
 	}
+	return s.readDashboardSeries(ctx, targetName, start, end, bucket, false)
+}
+
+// DashboardCurrent reads only the native latest point and its counter baselines.
+func (s *Store) DashboardCurrent(ctx context.Context, targetName string, start, end time.Time) (*Series, error) {
+	return s.readDashboardSeries(ctx, targetName, start, end, 0, true)
+}
+
+func (s *Store) readDashboardSeries(ctx context.Context, targetName string, start, end time.Time, bucket time.Duration, currentOnly bool) (*Series, error) {
 	if strings.TrimSpace(targetName) == "" {
 		return nil, fmt.Errorf("target name is required")
 	}
@@ -40,7 +49,7 @@ func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, e
 		return nil, fmt.Errorf("begin dashboard series read: %w", err)
 	}
 	defer tx.Rollback()
-	series, err := s.dashboardSeries(ctx, tx, targetName, start, end, bucket)
+	series, err := s.dashboardSeries(ctx, tx, targetName, start, end, bucket, currentOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -50,19 +59,22 @@ func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, e
 	return series, nil
 }
 
-func (s *Store) dashboardSeries(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, bucket time.Duration) (*Series, error) {
-	ids, err := dashboardPollIDs(ctx, db, targetName, start, end, bucket)
-	if err != nil {
-		return nil, err
-	}
-	if len(ids) == 0 {
-		// Nil means selection exceeded the cap; empty means no polls. The
-		// ordinary path handles both, including native latest on fallback.
-		return s.seriesForPolls(ctx, db, targetName, start, end, ids, time.Time{})
-	}
-	selected, err := loadDashboardPolls(ctx, db, targetName, start, end, ids)
-	if err != nil {
-		return nil, err
+func (s *Store) dashboardSeries(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, bucket time.Duration, currentOnly bool) (*Series, error) {
+	var selected []pollSamples
+	if !currentOnly {
+		ids, err := dashboardPollIDs(ctx, db, targetName, start, end, bucket)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) == 0 {
+			// Nil means selection exceeded the cap; empty means no polls. The
+			// ordinary path handles both, including native latest on fallback.
+			return s.seriesForPolls(ctx, db, targetName, start, end, ids, time.Time{})
+		}
+		selected, err = loadDashboardPolls(ctx, db, targetName, start, end, ids)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Find the last poll timestamp with a relevant sample, not just the last
@@ -74,7 +86,7 @@ func (s *Store) dashboardSeries(ctx context.Context, db seriesQuerier, targetNam
 		args = append(args, key)
 	}
 	var stamp string
-	err = db.QueryRowContext(ctx, `
+	err := db.QueryRowContext(ctx, `
 SELECT p.started_at FROM polls p JOIN targets t ON t.id = p.target_id
 WHERE t.name = ? AND p.started_at >= ? AND p.started_at <= ?
   AND EXISTS (SELECT 1 FROM metric_samples ms WHERE ms.poll_id = p.id
@@ -117,7 +129,10 @@ ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 	if err != nil {
 		return nil, err
 	}
-	series := dashboardSeriesFromPolls(selected, start, end, maps.Clone(previous))
+	series := &Series{Start: start.UTC(), End: end.UTC()}
+	if !currentOnly {
+		series = dashboardSeriesFromPolls(selected, start, end, maps.Clone(previous))
+	}
 	maps.Copy(previous, withinWindow)
 	native := dashboardSeriesFromPolls(nativePolls, latestStart, end, previous)
 	series.LatestPoint = native.LatestPoint
