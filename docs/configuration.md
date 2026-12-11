@@ -282,6 +282,8 @@ storage:
 ```
 
 `sqlite_path` must be writable by the StatLite process.
+See [StatLite disk space requirements](disk-usage.md) for database size
+estimates and filesystem headroom.
 
 Relative `sqlite_path` values resolve from the directory in the config path
 supplied to StatLite, independent of the directory where StatLite is started.

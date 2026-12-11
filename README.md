@@ -32,9 +32,12 @@ continuously sending application metrics to a third-party monitoring SaaS.
 The dashboard highlights elevated server error rates even while an application
 reports UP. See the [Attention guide](docs/attention.md).
 
-StatLite is built for [resource-constrained servers](docs/low-resource-monitoring.md).
-Low memory, CPU, disk, and operational overhead are treated as product
-constraints.
+StatLite is built for resource-constrained servers.
+
+- **Memory** is approximately 15 MiB at idle in [measured deployments](docs/low-resource-monitoring.md).
+- **Disk** is approximately 1.2 GiB for five applications at the default
+  30-second polling interval and 90-day retention. See the
+  [disk space guide](docs/disk-usage.md) for other configurations.
 
 Learn how to set up [lightweight Spring Boot monitoring without Prometheus and Grafana](https://pvrlabs.xyz/articles/lightweight-spring-boot-monitoring.html).
 
