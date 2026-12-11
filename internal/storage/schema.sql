@@ -60,5 +60,6 @@ CREATE TABLE IF NOT EXISTS collector_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_polls_target_started_at ON polls(target_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_polls_target_run_started_at ON polls(target_id, app_run_id, started_at);
 CREATE INDEX IF NOT EXISTS idx_metric_samples_poll_id ON metric_samples(poll_id);
 CREATE INDEX IF NOT EXISTS idx_collector_events_poll_id ON collector_events(poll_id);

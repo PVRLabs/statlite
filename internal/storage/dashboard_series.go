@@ -179,11 +179,11 @@ func dashboardSeriesFromPolls(polls []pollSamples, start, end time.Time, previou
 	return series
 }
 
-// dashboardPollIDs retains first/last polls per stable UTC bucket and app run.
+// scanDashboardPollIDs retains first/last polls per stable UTC bucket and app run.
 // A nil result requests a raw fallback; an empty non-nil result is an empty
 // window. Stop before either the endpoint list or selection state exceeds the
 // cap, rather than constructing an unbounded IN query during restart churn.
-func dashboardPollIDs(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, bucket time.Duration) ([]int64, error) {
+func scanDashboardPollIDs(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, bucket time.Duration) ([]int64, error) {
 	rows, err := db.QueryContext(ctx, `
 SELECT p.id, p.started_at, p.app_run_id
 FROM polls p JOIN targets t ON t.id = p.target_id

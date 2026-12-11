@@ -4,6 +4,18 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
+## Unreleased
+
+- Accelerate long-range dashboard queries with a covering SQLite index. On a
+  single-vCPU Linux VM with 512 MiB RAM and no swap, median warm 90-day query
+  latency fell from 503 ms to 58 ms (8.7× faster) compared with the optimized
+  reader. CPU time per query fell 88%, and idle service RSS was 12.2 MiB before
+  and 12.3 MiB after. The 90-day charts retained six-hour buckets and matched
+  the baseline chart results.
+- Automatically upgrade existing databases to schema v4. Older StatLite
+  binaries reject schema v4. Rolling back requires restoring a
+  [pre-upgrade database backup](docs/storage.md#schema-versioning).
+
 ## v0.10.0 (2026-12-09)
 
 - Add native [Laravel](docs/targets/laravel.md), [Symfony](docs/targets/symfony.md),

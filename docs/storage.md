@@ -7,7 +7,7 @@ general-purpose abstraction or migration system.
 ## Schema versioning
 
 StatLite uses SQLite `PRAGMA user_version` to record the schema version. The
-current schema version is **3**, and `currentSchemaVersion` in Go is the source
+current schema version is **4**, and `currentSchemaVersion` in Go is the source
 of truth for the version understood by the application.
 
 Version 0 identifies databases created before explicit schema versioning.
@@ -20,6 +20,16 @@ The version 2 to version 3 migration adds nullable `polls.process_start_time`.
 Snapshots use the observed poll timestamp when available and fall back to
 `app_runs.process_start_time`. Existing poll rows retain `NULL` in the new
 column.
+
+The version 3 to version 4 migration builds a covering index on
+`polls(target_id, app_run_id, started_at)` for long-range dashboard reads.
+SQLite builds the index during store startup. Larger history databases need
+additional disk space during the build and for the resulting index. StatLite
+checks for a compatible index when opening schema v4.
+
+Older StatLite binaries reject schema v4. To roll back to a version that
+supports schema v3, restore a pre-upgrade backup. The restored database
+contains history up to the time of that backup.
 
 There is intentionally no general migration framework. The explicit version 1
 to version 2 transition validates the known legacy schema and relationships

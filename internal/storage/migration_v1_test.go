@@ -158,7 +158,7 @@ func TestOpenRejectsIncompatibleUnversionedShape(t *testing.T) {
 
 func TestOpenRejectsFutureAndBrokenSchemas(t *testing.T) {
 	for _, tc := range []struct{ name, sql, want string }{
-		{"future", "PRAGMA user_version = 4", "newer than supported"},
+		{"future", "PRAGMA user_version = 5", "newer than supported"},
 		{"broken-v2", "PRAGMA user_version = 2", "targets.target_type is missing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
