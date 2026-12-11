@@ -117,12 +117,38 @@ func (s *Store) seriesForPolls(ctx context.Context, db seriesQuerier, targetName
 	if err != nil {
 		return nil, err
 	}
-	return s.seriesWithBaseline(ctx, db, targetName, start, end, ids, previous)
+	series := &Series{Start: start.UTC(), End: end.UTC()}
+	err = readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) {
+		series.appendPoll(poll, previous)
+	})
+	if err != nil {
+		return nil, err
+	}
+	series.finishPoints()
+	return series, nil
 }
 
-// seriesWithBaseline consumes and updates previous while deriving the points.
-// Callers retaining a baseline for another read must pass a separate map.
-func (s *Store) seriesWithBaseline(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, previous map[string]counterValue) (*Series, error) {
+func readSeriesPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, byID bool, visit func(pollSamples)) error {
+	from := `FROM polls p
+JOIN targets t ON t.id = p.target_id
+JOIN metric_samples ms ON ms.poll_id = p.id`
+	pollFilter := ""
+	args := []any{targetName, formatSortableTime(start), formatSortableTime(end)}
+	if byID {
+		// Drive the join by the selected poll rowids. With ordinary joins,
+		// SQLite can scan the entire target/time range to test the ID list.
+		from = `FROM polls p NOT INDEXED
+CROSS JOIN targets t ON t.id = p.target_id
+CROSS JOIN metric_samples ms ON ms.poll_id = p.id`
+	}
+	if ids != nil {
+		pollFilter = "  AND p.id IN (" + sqlPlaceholders(len(ids)) + ")\n"
+		for _, id := range ids {
+			args = append(args, id)
+		}
+	}
+	// Samples are independent within each poll. The largest sample ID
+	// wins when the same key appears more than once.
 	query := `
 SELECT
   p.id,
@@ -132,42 +158,23 @@ SELECT
   ms.metric_kind,
   ms.value,
   ms.unit
-FROM polls p
-JOIN targets t ON t.id = p.target_id
-JOIN metric_samples ms ON ms.poll_id = p.id
+` + from + `
 WHERE t.name = ?
   AND p.started_at >= ?
   AND p.started_at <= ?
-  AND ms.metric_key IN (` + sqlPlaceholders(len(seriesMetricKeys)) + `)
-ORDER BY p.started_at ASC, p.id ASC, ms.metric_key ASC
+` + pollFilter + `  AND ms.metric_key IN (` + sqlPlaceholders(len(seriesMetricKeys)) + `)
+ORDER BY p.started_at, p.id, ms.id
 `
-	args := []any{targetName, formatSortableTime(start), formatSortableTime(end)}
-	if ids != nil {
-		query = strings.Replace(query, "  AND ms.metric_key IN", "  AND p.id IN ("+sqlPlaceholders(len(ids))+")\n  AND ms.metric_key IN", 1)
-		for _, id := range ids {
-			args = append(args, id)
-		}
-	}
 	for _, key := range seriesMetricKeys {
 		args = append(args, key)
 	}
 	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return nil, fmt.Errorf("query series samples: %w", err)
+		return fmt.Errorf("query series samples: %w", err)
 	}
 	defer rows.Close()
 
-	series := &Series{Start: start.UTC(), End: end.UTC()}
 	var current *pollSamples
-	flush := func() {
-		if current == nil {
-			return
-		}
-		point, include := buildSeriesPoint(current, previous, start)
-		if include {
-			series.Points = append(series.Points, point)
-		}
-	}
 
 	for rows.Next() {
 		var pollID int64
@@ -176,14 +183,16 @@ ORDER BY p.started_at ASC, p.id ASC, ms.metric_key ASC
 		var value float64
 		var unit sql.NullString
 		if err := rows.Scan(&pollID, &startedAtText, &appRunID, &metricKey, &metricKind, &value, &unit); err != nil {
-			return nil, fmt.Errorf("scan series sample: %w", err)
+			return fmt.Errorf("scan series sample: %w", err)
 		}
 		startedAt, err := parseStoredTime(startedAtText)
 		if err != nil {
-			return nil, fmt.Errorf("parse series sample started_at: %w", err)
+			return fmt.Errorf("parse series sample started_at: %w", err)
 		}
 		if current == nil || current.pollID != pollID {
-			flush()
+			if current != nil {
+				visit(*current)
+			}
 			current = &pollSamples{
 				pollID:    pollID,
 				timestamp: startedAt,
@@ -196,17 +205,28 @@ ORDER BY p.started_at ASC, p.id ASC, ms.metric_key ASC
 		current.samples[metricKey] = sampleValue{kind: collector.MetricKind(metricKind), value: value, unit: unit.String}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate series samples: %w", err)
+		return fmt.Errorf("iterate series samples: %w", err)
 	}
-	flush()
+	if current != nil {
+		visit(*current)
+	}
+	return nil
+}
+
+// appendPoll consumes and updates previous in poll order.
+func (series *Series) appendPoll(poll pollSamples, previous map[string]counterValue) {
+	if point, include := buildSeriesPoint(&poll, previous, series.Start); include {
+		series.Points = append(series.Points, point)
+	}
+}
+
+func (series *Series) finishPoints() {
 	if len(series.Points) > 0 {
 		series.FirstPollID = series.Points[0].PollID
 		latest := series.Points[len(series.Points)-1]
 		series.LatestPoint = &latest
 	}
 	setCurrentHostDisk(series)
-
-	return series, nil
 }
 
 func (s *Store) previousCounterValuesFrom(ctx context.Context, db seriesQuerier, targetName string, start time.Time, keys []string, retentionCutoff time.Time) (map[string]counterValue, error) {
@@ -231,7 +251,7 @@ WHERE t.name = ?
 			args = append(args, formatSortableTime(retentionCutoff))
 		}
 		query += `
-ORDER BY p.started_at DESC, p.id DESC
+ORDER BY p.started_at DESC, p.id DESC, ms.id DESC
 LIMIT 1
 `
 		err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value)

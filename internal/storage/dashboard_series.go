@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/pvrlabs/statlite/internal/collector"
 )
 
 // Match the size of the public metrics bound, comfortably within the supported
@@ -57,11 +59,7 @@ func (s *Store) dashboardSeries(ctx context.Context, db seriesQuerier, targetNam
 		// ordinary path handles both, including native latest on fallback.
 		return s.seriesForPolls(ctx, db, targetName, start, end, ids, time.Time{})
 	}
-	previous, err := s.previousCounterValuesFrom(ctx, db, targetName, start, seriesCounterKeys, time.Time{})
-	if err != nil {
-		return nil, err
-	}
-	series, err := s.seriesWithBaseline(ctx, db, targetName, start, end, ids, maps.Clone(previous))
+	selected, err := loadDashboardPolls(ctx, db, targetName, start, end, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +81,7 @@ WHERE t.name = ? AND p.started_at >= ? AND p.started_at <= ?
 ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 `, args...).Scan(&stamp)
 	if err == sql.ErrNoRows {
-		return series, nil
+		return &Series{Start: start.UTC(), End: end.UTC()}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query native latest series timestamp: %w", err)
@@ -92,20 +90,35 @@ ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 	if err != nil {
 		return nil, fmt.Errorf("parse native latest series timestamp: %w", err)
 	}
-	// Search only the requested window for newer native baselines. Missing
-	// keys inherit the already-read pre-window baseline, avoiding a second
-	// full-history scan per absent counter. Never use sampled counter state.
-	if latestStart.After(start) {
-		withinWindow, err := s.previousCounterValuesFrom(ctx, db, targetName, latestStart, seriesCounterKeys, start)
-		if err != nil {
-			return nil, err
-		}
-		maps.Copy(previous, withinWindow)
-	}
-	native, err := s.seriesWithBaseline(ctx, db, targetName, latestStart, end, nil, previous)
+	nativePolls, err := loadDashboardPolls(ctx, db, targetName, latestStart, end, nil)
 	if err != nil {
 		return nil, err
 	}
+
+	// Native latest uses actual previous readings, including polls that
+	// endpoint selection skipped. Reuse pre-window values only for native
+	// keys that have no closer reading.
+	nativeKeys := dashboardCounterKeys(nativePolls)
+	var withinWindow map[string]counterValue
+	if latestStart.After(start) {
+		withinWindow, err = s.previousCounterValuesFrom(ctx, db, targetName, latestStart, nativeKeys, start)
+		if err != nil {
+			return nil, err
+		}
+	}
+	keys := dashboardCounterKeys(selected)
+	for _, key := range nativeKeys {
+		if _, found := withinWindow[key]; !found && !slices.Contains(keys, key) {
+			keys = append(keys, key)
+		}
+	}
+	previous, err := s.previousCounterValuesFrom(ctx, db, targetName, start, keys, time.Time{})
+	if err != nil {
+		return nil, err
+	}
+	series := dashboardSeriesFromPolls(selected, start, end, maps.Clone(previous))
+	maps.Copy(previous, withinWindow)
+	native := dashboardSeriesFromPolls(nativePolls, latestStart, end, previous)
 	series.LatestPoint = native.LatestPoint
 	series.CurrentHostDisk = native.CurrentHostDisk
 	// Retention clears the first native point's baseline. That point may be
@@ -121,6 +134,38 @@ ORDER BY p.started_at ASC, p.id ASC LIMIT 1
 		return nil, fmt.Errorf("query first native series poll: %w", err)
 	}
 	return series, nil
+}
+
+// Only buffer the bounded selection and the polls at the latest usable
+// timestamp. The raw and public paths continue to stream their samples.
+func loadDashboardPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64) ([]pollSamples, error) {
+	polls := make([]pollSamples, 0, len(ids))
+	err := readSeriesPolls(ctx, db, targetName, start, end, ids, ids != nil, func(poll pollSamples) {
+		polls = append(polls, poll)
+	})
+	return polls, err
+}
+
+func dashboardCounterKeys(polls []pollSamples) []string {
+	var keys []string
+	for _, key := range seriesCounterKeys {
+		for _, poll := range polls {
+			if sample, ok := poll.samples[key]; ok && sample.kind == collector.MetricKindCounter {
+				keys = append(keys, key)
+				break
+			}
+		}
+	}
+	return keys
+}
+
+func dashboardSeriesFromPolls(polls []pollSamples, start, end time.Time, previous map[string]counterValue) *Series {
+	series := &Series{Start: start.UTC(), End: end.UTC()}
+	for _, poll := range polls {
+		series.appendPoll(poll, previous)
+	}
+	series.finishPoints()
+	return series
 }
 
 // dashboardPollIDs retains first/last polls per stable UTC bucket and app run.

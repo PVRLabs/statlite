@@ -277,24 +277,15 @@ func TestDashboardSeriesSelectionCapFallback(t *testing.T) {
 	}
 }
 
-// Run a writer after poll selection, before samples and counter baselines are
-// read. The wrapper deliberately preserves the transaction used by production.
+// Run a writer after buffering samples and before looking up baselines.
+// The wrapper preserves the transaction used by production.
 type dashboardConcurrentRead struct {
 	*sql.Tx
 	write func()
 }
 
-func (q *dashboardConcurrentRead) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
-	if q.write != nil && strings.Contains(query, "ms.metric_key") {
-		write := q.write
-		q.write = nil
-		write()
-	}
-	return q.Tx.QueryContext(ctx, query, args...)
-}
-
 func (q *dashboardConcurrentRead) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
-	if q.write != nil {
+	if q.write != nil && strings.Contains(query, "ms.metric_kind = ?") {
 		write := q.write
 		q.write = nil
 		write()
