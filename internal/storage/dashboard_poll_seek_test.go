@@ -8,6 +8,7 @@ import (
 
 func TestDashboardPollSeeksMatchScan(t *testing.T) {
 	s := openTestStore(t)
+	defer s.Close()
 	start := time.Date(2026, 9, 1, 5, 59, 58, 0, time.UTC)
 	run, err := s.EnsureAppRun(t.Context(), "app", &start, start)
 	if err != nil {
@@ -57,6 +58,7 @@ func TestDashboardPollSeeksMatchScan(t *testing.T) {
 
 func TestDashboardPollSeeksFallBackAfterEmptyHistoricalRuns(t *testing.T) {
 	s := openTestStore(t)
+	defer s.Close()
 	ctx := t.Context()
 	const old = "2026-01-01T00:00:00"
 	if _, err := s.db.ExecContext(ctx, `
