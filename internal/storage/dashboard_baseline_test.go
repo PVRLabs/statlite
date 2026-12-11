@@ -239,8 +239,16 @@ func TestDashboardSeriesCounterBaselineDemand(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := s.seriesForPolls(t.Context(), s.db, "app", start, end, ids, time.Time{})
+			tx, err := s.db.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
 			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			want, err := s.seriesForPolls(t.Context(), tx, "app", start, end, ids, time.Time{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tx.Commit(); err != nil {
 				t.Fatal(err)
 			}
 			raw, err := s.Series(t.Context(), "app", start, end)
@@ -315,8 +323,8 @@ func TestSelectedSeriesPlansAndChronology(t *testing.T) {
 	end := start.Add(time.Hour)
 	dashboardTestPoll(t, s, 100, start.Add(-time.Minute), nil, map[string]float64{"http_requests_total": 1})
 	dashboardTestPoll(t, s, 200, start, nil, map[string]float64{"http_requests_total": 5})
-	dashboardTestPoll(t, s, 10, start.Add(time.Minute), nil, map[string]float64{"http_requests_total": 9})
-	dashboardTestPoll(t, s, 20, start.Add(time.Minute), nil, map[string]float64{"http_requests_total": 15, "http_5xx_total": 20})
+	dashboardTestPoll(t, s, 10, start.Add(time.Minute), nil, map[string]float64{"http_requests_total": 9, "http_404_total": 5})
+	dashboardTestPoll(t, s, 20, start.Add(time.Minute), nil, map[string]float64{"http_requests_total": 15, "http_404_total": 7, "http_5xx_total": 20})
 	if _, err := s.db.ExecContext(ctx, `INSERT INTO metric_samples(poll_id,metric_key,metric_kind,value)
 VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','counter',12), (20,'http_5xx_total','gauge',21)`); err != nil {
 		t.Fatal(err)
@@ -326,7 +334,12 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 	if err != nil {
 		t.Fatal(err)
 	}
-	public := &dashboardBaselineReads{seriesQuerier: s.db}
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	public := &dashboardBaselineReads{seriesQuerier: tx}
 	series, err := s.seriesForPolls(ctx, public, "app", start, end, publicIDs, time.Time{})
 	if err != nil {
 		t.Fatal(err)
@@ -334,8 +347,15 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 	if len(series.Points) != 3 || series.Points[0].PollID != 200 ||
 		series.Points[0].Requests == nil || *series.Points[0].Requests != 2 ||
 		series.Points[1].Requests == nil || *series.Points[1].Requests != 7 ||
-		series.Points[2].Requests == nil || *series.Points[2].Requests != 3 || series.Points[2].HTTP5xx != nil {
+		series.Points[2].Requests == nil || *series.Points[2].Requests != 3 || series.Points[2].HTTP5xx != nil ||
+		series.Points[1].HTTP404 != nil || series.Points[2].HTTP404 == nil || *series.Points[2].HTTP404 != 2 {
 		t.Fatalf("public series lost timestamp order or duplicate-sample precedence: %+v", series.Points)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if len(public.args) != 2 || public.args[0][2] != "http_requests_total" || public.args[1][2] != "http_404_total" {
+		t.Fatalf("expected one baseline lookup for each counter used, got %v", public.args)
 	}
 	plan := explainSelectedSeries(t, s, public)
 	if !strings.Contains(plan, "idx_polls_target_started_at") ||
@@ -351,6 +371,15 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 		t.Fatalf("raw and public reads disagree on duplicate samples: raw %+v, public %+v", raw, series)
 	}
 
+	// Include both tied polls in the sparse reader's bounded buffer.
+	selected, err := loadDashboardPolls(ctx, s.db, "app", start, end, publicIDs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(selected) != 3 || selected[0].pollID != 200 || selected[1].pollID != 10 || selected[2].pollID != 20 {
+		t.Fatalf("selected polls lost timestamp or poll ID tie order: %+v", selected)
+	}
+
 	dashboard := &dashboardBaselineReads{seriesQuerier: s.db}
 	sampled, err := s.dashboardSeries(ctx, dashboard, "app", start, end, 6*time.Hour)
 	if err != nil {
@@ -360,6 +389,10 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 		sampled.Points[1].Requests == nil || *sampled.Points[1].Requests != 10 ||
 		!reflect.DeepEqual(sampled.LatestPoint, series.LatestPoint) {
 		t.Fatalf("sampled series lost chronological or native latest semantics: %+v", sampled)
+	}
+	plan = explainSelectedSeries(t, s, dashboard)
+	if strings.Contains(plan, "TEMP B-TREE") {
+		t.Fatalf("selected dashboard samples should use poll and sample IDs without sorting:\n%s", plan)
 	}
 	for _, args := range dashboard.args {
 		if args[2] == "http_5xx_total" {

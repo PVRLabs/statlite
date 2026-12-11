@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -140,9 +141,19 @@ ORDER BY p.started_at ASC, p.id ASC LIMIT 1
 // timestamp. The raw and public paths continue to stream their samples.
 func loadDashboardPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64) ([]pollSamples, error) {
 	polls := make([]pollSamples, 0, len(ids))
-	err := readSeriesPolls(ctx, db, targetName, start, end, ids, ids != nil, func(poll pollSamples) {
+	err := readSeriesPolls(ctx, db, targetName, start, end, ids, ids != nil, func(poll pollSamples) error {
 		polls = append(polls, poll)
+		return nil
 	})
+	if err == nil && ids != nil {
+		// Match SQLite's timestamp text ordering, including legacy values.
+		slices.SortFunc(polls, func(a, b pollSamples) int {
+			if order := strings.Compare(a.storedTimestamp, b.storedTimestamp); order != 0 {
+				return order
+			}
+			return cmp.Compare(a.pollID, b.pollID)
+		})
+	}
 	return polls, err
 }
 

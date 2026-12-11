@@ -14,7 +14,7 @@ import (
 )
 
 func (s *Store) Series(ctx context.Context, targetName string, start, end time.Time) (*Series, error) {
-	return s.series(ctx, s.db, targetName, start, end, false, time.Time{})
+	return s.series(ctx, targetName, start, end, false, time.Time{})
 }
 
 type seriesQuerier interface {
@@ -28,19 +28,7 @@ const PublicMetricsPollLimit = 4096
 // Counter baselines before retentionCutoff are ineligible. A read transaction
 // keeps the poll selection and counter baselines consistent.
 func (s *Store) BoundedSeries(ctx context.Context, targetName string, start, end, retentionCutoff time.Time) (*Series, error) {
-	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-	if err != nil {
-		return nil, fmt.Errorf("begin bounded series read: %w", err)
-	}
-	defer tx.Rollback()
-	series, err := s.series(ctx, tx, targetName, start, end, true, retentionCutoff)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("commit bounded series read: %w", err)
-	}
-	return series, nil
+	return s.series(ctx, targetName, start, end, true, retentionCutoff)
 }
 
 func publicPollIDs(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time) ([]int64, error) {
@@ -70,7 +58,7 @@ ORDER BY p.started_at ASC, p.id ASC LIMIT ?
 	return ids, nil
 }
 
-func (s *Store) series(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, bounded bool, retentionCutoff time.Time) (*Series, error) {
+func (s *Store) series(ctx context.Context, targetName string, start, end time.Time, bounded bool, retentionCutoff time.Time) (*Series, error) {
 	if strings.TrimSpace(targetName) == "" {
 		return nil, fmt.Errorf("target name is required")
 	}
@@ -78,15 +66,28 @@ func (s *Store) series(ctx context.Context, db seriesQuerier, targetName string,
 		return nil, fmt.Errorf("series start must be before end")
 	}
 
+	// Baselines are read while the sample cursor is open. Use the same
+	// connection and snapshot for both queries.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return nil, fmt.Errorf("begin series read: %w", err)
+	}
+	defer tx.Rollback()
 	var ids []int64
 	if bounded {
-		var err error
-		ids, err = publicPollIDs(ctx, db, targetName, start, end)
+		ids, err = publicPollIDs(ctx, tx, targetName, start, end)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return s.seriesForPolls(ctx, db, targetName, start, end, ids, retentionCutoff)
+	series, err := s.seriesForPolls(ctx, tx, targetName, start, end, ids, retentionCutoff)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit series read: %w", err)
+	}
+	return series, nil
 }
 
 var seriesCounterKeys = []string{
@@ -113,13 +114,27 @@ func (s *Store) seriesForPolls(ctx context.Context, db seriesQuerier, targetName
 	if ids != nil && len(ids) == 0 {
 		return &Series{Start: start.UTC(), End: end.UTC(), Points: []SeriesPoint{}}, nil
 	}
-	previous, err := s.previousCounterValuesFrom(ctx, db, targetName, start, seriesCounterKeys, retentionCutoff)
-	if err != nil {
-		return nil, err
-	}
+	previous := make(map[string]counterValue, len(seriesCounterKeys))
 	series := &Series{Start: start.UTC(), End: end.UTC()}
-	err = readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) {
+	err := readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) error {
+		for _, key := range seriesCounterKeys {
+			if poll.samples[key].kind != collector.MetricKindCounter {
+				continue
+			}
+			if _, seen := previous[key]; seen {
+				continue
+			}
+			baseline, err := previousCounterValue(ctx, db, targetName, start, key, retentionCutoff)
+			if err != nil && err != sql.ErrNoRows {
+				return err
+			}
+			if err == nil {
+				previous[key] = baseline
+			}
+		}
+		// Also records this poll's counters, even when no baseline was found.
 		series.appendPoll(poll, previous)
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -128,13 +143,15 @@ func (s *Store) seriesForPolls(ctx context.Context, db seriesQuerier, targetName
 	return series, nil
 }
 
-func readSeriesPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, byID bool, visit func(pollSamples)) error {
+func readSeriesPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, byID bool, visit func(pollSamples) error) error {
 	from := `FROM polls p
 JOIN targets t ON t.id = p.target_id
 JOIN metric_samples ms ON ms.poll_id = p.id`
 	pollFilter := ""
+	order := "p.started_at, p.id, ms.id"
 	args := []any{targetName, formatSortableTime(start), formatSortableTime(end)}
 	if byID {
+		order = "p.id, ms.id"
 		// Drive the join by the selected poll rowids. With ordinary joins,
 		// SQLite can scan the entire target/time range to test the ID list.
 		from = `FROM polls p NOT INDEXED
@@ -163,8 +180,7 @@ WHERE t.name = ?
   AND p.started_at >= ?
   AND p.started_at <= ?
 ` + pollFilter + `  AND ms.metric_key IN (` + sqlPlaceholders(len(seriesMetricKeys)) + `)
-ORDER BY p.started_at, p.id, ms.id
-`
+ORDER BY ` + order
 	for _, key := range seriesMetricKeys {
 		args = append(args, key)
 	}
@@ -191,12 +207,15 @@ ORDER BY p.started_at, p.id, ms.id
 		}
 		if current == nil || current.pollID != pollID {
 			if current != nil {
-				visit(*current)
+				if err := visit(*current); err != nil {
+					return err
+				}
 			}
 			current = &pollSamples{
-				pollID:    pollID,
-				timestamp: startedAt,
-				samples:   make(map[string]sampleValue),
+				pollID:          pollID,
+				timestamp:       startedAt,
+				storedTimestamp: startedAtText,
+				samples:         make(map[string]sampleValue),
 			}
 			if appRunID.Valid {
 				current.appRunID = &appRunID.Int64
@@ -208,7 +227,7 @@ ORDER BY p.started_at, p.id, ms.id
 		return fmt.Errorf("iterate series samples: %w", err)
 	}
 	if current != nil {
-		visit(*current)
+		return visit(*current)
 	}
 	return nil
 }
@@ -232,10 +251,23 @@ func (series *Series) finishPoints() {
 func (s *Store) previousCounterValuesFrom(ctx context.Context, db seriesQuerier, targetName string, start time.Time, keys []string, retentionCutoff time.Time) (map[string]counterValue, error) {
 	previous := make(map[string]counterValue, len(keys))
 	for _, key := range keys {
-		var pollID int64
-		var appRunID sql.NullInt64
-		var value float64
-		query := `
+		counter, err := previousCounterValue(ctx, db, targetName, start, key, retentionCutoff)
+		if err == sql.ErrNoRows {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		previous[key] = counter
+	}
+	return previous, nil
+}
+
+func previousCounterValue(ctx context.Context, db seriesQuerier, targetName string, start time.Time, key string, retentionCutoff time.Time) (counterValue, error) {
+	var pollID int64
+	var appRunID sql.NullInt64
+	var value float64
+	query := `
 SELECT p.id, p.app_run_id, ms.value
 FROM polls p
 JOIN targets t ON t.id = p.target_id
@@ -245,30 +277,27 @@ WHERE t.name = ?
   AND ms.metric_key = ?
   AND ms.metric_kind = ?
 `
-		args := []any{targetName, formatSortableTime(start), key, collector.MetricKindCounter}
-		if !retentionCutoff.IsZero() {
-			query += "  AND p.started_at >= ?\n"
-			args = append(args, formatSortableTime(retentionCutoff))
-		}
-		query += `
+	args := []any{targetName, formatSortableTime(start), key, collector.MetricKindCounter}
+	if !retentionCutoff.IsZero() {
+		query += "  AND p.started_at >= ?\n"
+		args = append(args, formatSortableTime(retentionCutoff))
+	}
+	query += `
 ORDER BY p.started_at DESC, p.id DESC, ms.id DESC
 LIMIT 1
 `
-		err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value)
-		if err != nil {
-			if err == sql.ErrNoRows {
-				continue
-			}
-			return nil, fmt.Errorf("query previous series sample %q: %w", key, err)
-		}
-		counter := counterValue{pollID: pollID, value: value}
-		if appRunID.Valid {
-			id := appRunID.Int64
-			counter.appRunID = &id
-		}
-		previous[key] = counter
+	err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value)
+	if err == sql.ErrNoRows {
+		return counterValue{}, err
 	}
-	return previous, nil
+	if err != nil {
+		return counterValue{}, fmt.Errorf("query previous series sample %q: %w", key, err)
+	}
+	counter := counterValue{pollID: pollID, value: value}
+	if appRunID.Valid {
+		counter.appRunID = &appRunID.Int64
+	}
+	return counter, nil
 }
 
 func setCurrentHostDisk(series *Series) {
@@ -291,10 +320,11 @@ func setCurrentHostDisk(series *Series) {
 }
 
 type pollSamples struct {
-	pollID    int64
-	timestamp time.Time
-	appRunID  *int64
-	samples   map[string]sampleValue
+	storedTimestamp string
+	pollID          int64
+	timestamp       time.Time
+	appRunID        *int64
+	samples         map[string]sampleValue
 }
 
 type sampleValue struct {
