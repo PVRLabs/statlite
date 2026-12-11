@@ -77,6 +77,31 @@ func TestDashboardPollIDsEdges(t *testing.T) {
 	}
 }
 
+func TestDashboardSeriesSixHourUTCBoundaries(t *testing.T) {
+	s := openTestStore(t)
+	defer s.Close()
+	boundary := time.Date(2026, 9, 1, 6, 0, 0, 0, time.UTC)
+	start := boundary.Add(-time.Hour).In(time.FixedZone("offset", -7*60*60))
+	for i, offset := range []time.Duration{-time.Hour, -time.Minute, 0, time.Minute} {
+		dashboardTestPoll(t, s, int64(i+1), boundary.Add(offset), nil,
+			map[string]float64{"http_requests_total": float64(i * 10)})
+	}
+	const bucket = 6 * time.Hour
+	series, err := s.DashboardSeries(t.Context(), "app", start, boundary.Add(time.Hour), bucket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	points := AggregateSeries(series, bucket).Points
+	if len(points) != 2 || !points[0].Timestamp.Equal(start) || !points[1].Timestamp.Equal(boundary) {
+		t.Fatalf("expected partial bucket and 06:00 UTC bucket, got %+v", points)
+	}
+	for i, want := range []float64{10, 20} {
+		if got := points[i].Requests; got == nil || *got != want {
+			t.Fatalf("bucket %d: requests = %v, want %v", i, got, want)
+		}
+	}
+}
+
 func TestDashboardSeriesDenseAndNativeLatest(t *testing.T) {
 	s := openTestStore(t)
 	defer s.Close()
@@ -342,36 +367,37 @@ func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 	s := openTestStore(t)
 	defer s.Close()
 	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	end := start.Add(time.Hour)
-	got, err := s.DashboardSeries(t.Context(), "missing", start, end, 30*time.Minute)
+	const bucket = 6 * time.Hour
+	end := start.Add(3 * bucket)
+	got, err := s.DashboardSeries(t.Context(), "missing", start, end, bucket)
 	if err != nil || len(got.Points) != 0 || got.LatestPoint != nil || got.CurrentHostDisk != nil {
 		t.Fatalf("empty: %v %v", got, err)
 	}
 	for i := 0; i < 3; i++ {
-		dashboardTestPoll(t, s, int64(i+1), start.Add(time.Duration(i)*30*time.Minute), nil, map[string]float64{"http_requests_total": float64(i * 10)})
+		dashboardTestPoll(t, s, int64(i+1), start.Add(time.Duration(i)*bucket+time.Minute), nil, map[string]float64{"http_requests_total": float64(i * 10)})
 	}
 	want, err := s.Series(t.Context(), "app", start, end)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.DashboardSeries(t.Context(), "app", start, end, 30*time.Minute)
+	got, err = s.DashboardSeries(t.Context(), "app", start, end, bucket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(AggregateSeries(got, 30*time.Minute), want) {
+	if !reflect.DeepEqual(AggregateSeries(got, bucket), want) {
 		t.Fatal("sparse series changed")
 	}
 	for _, tc := range []struct {
 		target     string
 		start, end time.Time
 	}{{" ", start, end}, {"app", end, start}, {"app", end, end}} {
-		if _, err := s.DashboardSeries(t.Context(), tc.target, tc.start, tc.end, 30*time.Minute); err == nil {
+		if _, err := s.DashboardSeries(t.Context(), tc.target, tc.start, tc.end, bucket); err == nil {
 			t.Fatal("expected validation error")
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := s.DashboardSeries(ctx, "app", start, end, 30*time.Minute); err == nil {
+	if _, err := s.DashboardSeries(ctx, "app", start, end, bucket); err == nil {
 		t.Fatal("expected cancellation")
 	}
 	if err := s.Ping(t.Context()); err != nil {

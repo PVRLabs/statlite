@@ -12,6 +12,7 @@ const (
 	DashboardRange24H    DashboardRange = "24h"
 	DashboardRange7D     DashboardRange = "7d"
 	DashboardRange30D    DashboardRange = "30d"
+	DashboardRange90D    DashboardRange = "90d"
 	DashboardRangeCustom DashboardRange = "custom"
 )
 
@@ -26,6 +27,8 @@ func dashboardBucketDuration(r DashboardRange) time.Duration {
 		return 30 * time.Minute
 	case DashboardRange30D:
 		return 2 * time.Hour
+	case DashboardRange90D:
+		return 6 * time.Hour
 	default:
 		return 0
 	}

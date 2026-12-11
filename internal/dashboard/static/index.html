@@ -576,7 +576,7 @@ pre {
   .chart-grid,
   .lower { grid-template-columns: 1fr; }
   .status-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .range { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); }
+  .range { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .range button { min-width: 0; }
   .event { grid-template-columns: 1fr; gap: 3px; }
 }
@@ -609,6 +609,7 @@ pre {
       <button type="button" data-range="24h" aria-pressed="false">24h</button>
       <button type="button" data-range="7d" aria-pressed="false">7d</button>
       <button type="button" data-range="30d" aria-pressed="false">30d</button>
+      <button type="button" data-range="90d" aria-pressed="false">90d</button>
     </div>
   </div>
 </header>

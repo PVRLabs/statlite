@@ -162,8 +162,10 @@ func parseRangeAt(r *http.Request, now time.Time) (time.Time, time.Time, Dashboa
 		return now.AddDate(0, 0, -7), now, DashboardRange7D, nil
 	case "30d":
 		return now.AddDate(0, 0, -30), now, DashboardRange30D, nil
+	case "90d":
+		return now.AddDate(0, 0, -90), now, DashboardRange90D, nil
 	default:
-		return time.Time{}, time.Time{}, "", fmt.Errorf("unsupported range; use 1h, 24h, 7d, 30d, or start/end")
+		return time.Time{}, time.Time{}, "", fmt.Errorf("unsupported range; use 1h, 24h, 7d, 30d, 90d, or start/end")
 	}
 }
 

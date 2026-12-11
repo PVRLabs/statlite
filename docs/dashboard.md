@@ -22,12 +22,14 @@ first displayed count can include earlier activity.
 | 24h | 5-minute buckets using all available polls |
 | 7d | 30-minute buckets, normally using the first and last polls in each bucket for each application run |
 | 30d | 2-hour buckets, normally using the first and last polls in each bucket for each application run |
+| 90d | 6-hour buckets, normally using the first and last polls in each bucket for each application run |
 
 Buckets align to UTC clock boundaries. The first partial bucket is labeled
 with the effective range start. If no bucket contains multiple chart points,
 the dashboard keeps the individual point timestamps. The
 [`--raw-series` troubleshooting option](configuration.md) uses individual
-polls throughout. Retention can shorten the visible history.
+polls throughout. All five ranges are always available. Shorter retention can
+limit the visible history while the selected range keeps its chart resolution.
 
 The Requests and HTTP errors tooltips show the current configured polling
 interval for individual polls, when available. Historical data may have been
@@ -48,9 +50,9 @@ the last reading before the break and the new baseline may be missing from
 the chart. A counter with no usable earlier reading also has no count for that
 interval.
 
-Request and error counts in the 7d and 30d views are approximate. Sampling can
-skip intermediate readings, including ones that would reveal a counter drop or
-provide a different baseline. Counts may shift between buckets or differ from
+Request and error counts and average latency in the 7d, 30d, and 90d views
+are approximate. Sampling can skip intermediate readings that would reveal a
+counter drop or provide a different baseline. Counts may shift between buckets or differ from
 the totals calculated using every poll. Treat the charts as trends. The
 displayed counts have no per-second normalization.
 

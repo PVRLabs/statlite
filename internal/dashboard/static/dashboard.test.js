@@ -49,14 +49,14 @@ test("periodic refresh keeps charts for a transient empty series", () => {
 
 test("range selection synchronizes visual and accessible state", () => {
   const originalDocument = global.document;
-  const buttons = [rangeButton("1h"), rangeButton("24h"), rangeButton("7d"), rangeButton("30d")];
+  const buttons = [rangeButton("1h"), rangeButton("24h"), rangeButton("7d"), rangeButton("30d"), rangeButton("90d")];
   global.document = { querySelectorAll: () => buttons };
-  dashboard.state.range = "7d";
+  dashboard.state.range = "90d";
 
   try {
     dashboard.renderRangeSelection();
-    assert.deepEqual(buttons.map((button) => button.active), [false, false, true, false]);
-    assert.deepEqual(buttons.map((button) => button.attributes["aria-pressed"]), ["false", "false", "true", "false"]);
+    assert.deepEqual(buttons.map((button) => button.active), [false, false, false, false, true]);
+    assert.deepEqual(buttons.map((button) => button.attributes["aria-pressed"]), ["false", "false", "false", "false", "true"]);
   } finally {
     global.document = originalDocument;
   }
@@ -710,7 +710,8 @@ test("request and error tooltips distinguish configured and nominal intervals", 
       "1h": "since previous poll (45s configured interval)",
       "24h": "(5 min nominal interval)",
       "7d": "(30 min nominal interval)",
-      "30d": "(2h nominal interval)"
+      "30d": "(2h nominal interval)",
+      "90d": "(6h nominal interval)"
     };
     for (const [range, label] of Object.entries(intervalLabels)) {
       dashboard.state.range = range;

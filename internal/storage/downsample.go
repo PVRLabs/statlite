@@ -5,9 +5,9 @@ package storage
 import "time"
 
 // AggregateSeries groups points into buckets of bucketDuration aligned to stable
-// UTC clock boundaries (time.Truncate). That keeps rolling dashboard ranges
-// (1h/7d/30d) from shifting bucket edges on every refresh. The first partial
-// bucket uses series.Start so its timestamp never precedes the requested range.
+// UTC clock boundaries (time.Truncate) so bucket edges stay fixed across refreshes.
+// The first partial bucket uses series.Start so its timestamp never precedes the
+// requested range.
 //
 // Counter-like fields are summed; gauges are averaged. Latency is weighted by
 // the matching positive request delta for each point. Null metrics stay null.

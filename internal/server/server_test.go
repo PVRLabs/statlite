@@ -1498,7 +1498,7 @@ func TestTargetAwareAPIsRouteToSelectedTarget(t *testing.T) {
 	}
 }
 
-func TestSeriesClampsCustomRangeToRetentionCutoff(t *testing.T) {
+func TestSeriesClampsToRetentionCutoff(t *testing.T) {
 	store, err := storage.Open(t.Context(), t.TempDir()+"/statlite.sqlite")
 	if err != nil {
 		t.Fatalf("storage.Open() error = %v", err)
@@ -1526,26 +1526,33 @@ func TestSeriesClampsCustomRangeToRetentionCutoff(t *testing.T) {
 
 	start := url.QueryEscape(oldStart.Add(-time.Hour).Format(time.RFC3339))
 	end := url.QueryEscape(now.Format(time.RFC3339))
-	resp, err := http.Get(server.URL + "/api/series?start=" + start + "&end=" + end)
-	if err != nil {
-		t.Fatalf("series request: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("series status = %d, want 200", resp.StatusCode)
-	}
-	var series storage.Series
-	if err := json.NewDecoder(resp.Body).Decode(&series); err != nil {
-		t.Fatalf("decode series: %v", err)
-	}
-	if len(series.Points) != 1 {
-		t.Fatalf("series points = %d, want retained point only", len(series.Points))
-	}
-	if !series.Points[0].Timestamp.Equal(retainedStart) {
-		t.Fatalf("point timestamp = %v, want %v", series.Points[0].Timestamp, retainedStart)
-	}
-	if series.Points[0].Requests != nil {
-		t.Fatalf("first retained requests delta = %v, want nil without pre-cutoff baseline", *series.Points[0].Requests)
+	for name, query := range map[string]string{"custom": "start=" + start + "&end=" + end, "90d": "range=90d"} {
+		t.Run(name, func(t *testing.T) {
+			resp, err := http.Get(server.URL + "/api/series?" + query)
+			if err != nil {
+				t.Fatalf("series request: %v", err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("series status = %d, want 200", resp.StatusCode)
+			}
+			var series storage.Series
+			if err := json.NewDecoder(resp.Body).Decode(&series); err != nil {
+				t.Fatalf("decode series: %v", err)
+			}
+			if !series.Start.Equal(cutoff) {
+				t.Fatalf("series start = %v, want cutoff %v", series.Start, cutoff)
+			}
+			if len(series.Points) != 1 {
+				t.Fatalf("series points = %d, want retained point only", len(series.Points))
+			}
+			if !series.Points[0].Timestamp.Equal(retainedStart) {
+				t.Fatalf("point timestamp = %v, want %v", series.Points[0].Timestamp, retainedStart)
+			}
+			if series.Points[0].Requests != nil {
+				t.Fatalf("first retained requests delta = %v, want nil without pre-cutoff baseline", *series.Points[0].Requests)
+			}
+		})
 	}
 }
 
@@ -1784,6 +1791,7 @@ func TestDashboardBucketDurationPolicy(t *testing.T) {
 		{DashboardRange24H, 5 * time.Minute},
 		{DashboardRange7D, 30 * time.Minute},
 		{DashboardRange30D, 2 * time.Hour},
+		{DashboardRange90D, 6 * time.Hour},
 		{DashboardRangeCustom, 0},
 	}
 	for _, tc := range cases {
@@ -2392,21 +2400,23 @@ func TestParseRangeSupportsRolling24Hours(t *testing.T) {
 	}
 }
 
-func TestParseRangeSupports7dAnd30d(t *testing.T) {
+func TestParseRangeSupportsLongRanges(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		want DashboardRange
+		days int
 	}{
-		{"7d", DashboardRange7D},
-		{"30d", DashboardRange30D},
+		{"7d", DashboardRange7D, 7},
+		{"30d", DashboardRange30D, 30},
+		{"90d", DashboardRange90D, 90},
 	} {
 		req := httptest.NewRequest(http.MethodGet, "/api/series?range="+tc.name, nil)
 		start, end, dashRange, err := parseRangeAt(req, rangeTestNow)
 		if err != nil {
 			t.Fatalf("parseRangeAt(%s) error = %v", tc.name, err)
 		}
-		if !start.Before(end) {
-			t.Fatalf("%s: start %v not before end %v", tc.name, start, end)
+		if !start.Equal(rangeTestNow.AddDate(0, 0, -tc.days)) || !end.Equal(rangeTestNow) {
+			t.Fatalf("%s: unexpected window %v to %v", tc.name, start, end)
 		}
 		if dashRange != tc.want {
 			t.Fatalf("DashboardRange = %q, want %q", dashRange, tc.want)
@@ -2722,9 +2732,10 @@ func TestHandleSeriesLongRangeSamplingKeepsNativeLatest(t *testing.T) {
 	}{
 		{"range=1h", 165, 4, false}, {"range=24h", 165, 1, false},
 		{"range=7d", 50, 1, false}, {"range=30d", 50, 1, false},
+		{"range=90d", 50, 1, false},
 		{"start=2026-09-01T12:00:00Z&end=2026-09-01T12:04:00Z", 165, 4, false},
 		{"range=24h", 165, 4, true}, {"range=7d", 165, 4, true},
-		{"range=30d", 165, 4, true},
+		{"range=30d", 165, 4, true}, {"range=90d", 165, 4, true},
 	} {
 		t.Run(tc.query, func(t *testing.T) {
 			app.SetRawSeries(tc.raw)

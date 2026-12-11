@@ -657,7 +657,7 @@ function renderTargetContext(targets, selected, integration) {
 function renderSeries(series) {
   const points = series.points || [];
   const settings = document.getElementById("dashboard")?.dataset;
-  const bucketIntervals = { "24h": "5 min", "7d": "30 min", "30d": "2h" };
+  const bucketIntervals = { "24h": "5 min", "7d": "30 min", "30d": "2h", "90d": "6h" };
   const bucketInterval = settings?.rawSeries === "true" ? null : bucketIntervals[state.range];
   const pollingInterval = settings?.pollingInterval;
   const configuredInterval = pollingInterval ? " (" + pollingInterval + " configured interval)" : "";
@@ -1007,7 +1007,7 @@ function formatDateTime(value) {
 function formatTick(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  if (state.range === "30d" || state.range === "7d") {
+  if (["7d", "30d", "90d"].includes(state.range)) {
     return date.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit" });
   }
   return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -1041,7 +1041,7 @@ function initializeFromURL() {
   const target = params.get("target");
   const range = params.get("range");
   if (target) state.target = target;
-  if (["1h", "24h", "7d", "30d"].includes(range)) state.range = range;
+  if (["1h", "24h", "7d", "30d", "90d"].includes(range)) state.range = range;
   renderRangeSelection();
 }
 

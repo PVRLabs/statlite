@@ -15,7 +15,7 @@ import (
 // successful endpoints while keeping selection state and query size bounded.
 const dashboardPollLimit = PublicMetricsPollLimit
 
-// DashboardSeries returns endpoint-sampled chart points for the 7d/30d bucket
+// DashboardSeries returns endpoint-sampled chart points for the 7d/30d/90d bucket
 // scales, with independently derived native latest values. Other scales keep
 // the ordinary series path. Callers aggregate the returned chart points.
 //
@@ -23,7 +23,7 @@ const dashboardPollLimit = PublicMetricsPollLimit
 // same-run resets can change counter totals, bucket attribution, and latency.
 // Raw samples remain authoritative; no stored data is changed.
 func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, end time.Time, bucket time.Duration) (*Series, error) {
-	if bucket != 30*time.Minute && bucket != 2*time.Hour {
+	if bucket != 30*time.Minute && bucket != 2*time.Hour && bucket != 6*time.Hour {
 		return s.Series(ctx, targetName, start, end)
 	}
 	if strings.TrimSpace(targetName) == "" {
