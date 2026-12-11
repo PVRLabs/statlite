@@ -55,7 +55,7 @@ func (c *StatliteMetricsCollector) Collect(ctx context.Context) (*CollectionResu
 		return result, fmt.Errorf("fetching statlite metrics: %w", err)
 	}
 
-	result.MetricsV1Integration = knownMetricsV1Integration(response.Integration)
+	result.MetricsV1Integration = validateMetricsV1Integration(response.Integration)
 	result.HealthStatus = response.Status
 	collectStatliteMetricsDatabaseStatus(result, response.DatabaseStatus)
 	collectStatliteMetricsStartTime(result, response.StartedAt)
@@ -65,23 +65,31 @@ func (c *StatliteMetricsCollector) Collect(ctx context.Context) (*CollectionResu
 	return result, nil
 }
 
-// The identifiers match the producers documented in docs/integrate/README.md.
-func knownMetricsV1Integration(field StatliteMetricsField) string {
-	// Even with every character escaped, the documented IDs fit this bound.
-	if len(field.raw) > 6*len("statlite-self-monitoring")+2 {
+func validateMetricsV1Integration(field StatliteMetricsField) string {
+	const maxLength = 64
+	// Allow up to six JSON bytes per escaped character, plus the quotes.
+	if len(field.raw) > 6*maxLength+2 {
 		return ""
 	}
 	var id string
-	if json.Unmarshal(field.raw, &id) != nil {
+	if json.Unmarshal(field.raw, &id) != nil || len(id) == 0 || len(id) > maxLength ||
+		id[0] == ' ' || id[len(id)-1] == ' ' {
 		return ""
 	}
-	switch id {
-	case "fastapi", "django", "express", "adonisjs", "tanstack-start", "vue-nuxt",
-		"net-http", "gin", "axum", "actix-web", "javalin", "statlite-self-monitoring":
-		return id
-	default:
+	hasAlphanumeric := false
+	for i := 0; i < len(id); i++ {
+		switch ch := id[i]; {
+		case ch >= 'a' && ch <= 'z', ch >= 'A' && ch <= 'Z', ch >= '0' && ch <= '9':
+			hasAlphanumeric = true
+		case ch == ' ', ch == '.', ch == '-', ch == '_':
+		default:
+			return ""
+		}
+	}
+	if !hasAlphanumeric {
 		return ""
 	}
+	return id
 }
 
 func collectStatliteMetricsDatabaseStatus(result *CollectionResult, field StatliteMetricsField) {

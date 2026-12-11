@@ -413,16 +413,34 @@ func hasSample(result *CollectionResult, key string) bool {
 	return false
 }
 
-func TestStatliteMetricsCollectorRecognizesOptionalIntegration(t *testing.T) {
+func TestStatliteMetricsCollectorValidatesOptionalIntegration(t *testing.T) {
 	for _, tc := range []struct {
 		name, field, want string
 	}{
 		{"recognized", `,"integration":"axum"`, "axum"},
+		{"nextjs", `,"integration":"nextjs"`, "nextjs"},
 		{"self", `,"integration":"statlite-self-monitoring"`, "statlite-self-monitoring"},
+		{"custom", `,"integration":"my  Framework-v1.2_custom"`, "my  Framework-v1.2_custom"},
+		{"64 decoded", `,"integration":"` + strings.Repeat("a", 64) + `"`, strings.Repeat("a", 64)},
+		{"64 escaped", `,"integration":"` + strings.Repeat(`\u0061`, 64) + `"`, strings.Repeat("a", 64)},
+		{"65 decoded", `,"integration":"` + strings.Repeat("a", 65) + `"`, ""},
+		{"65 escaped", `,"integration":"` + strings.Repeat(`\u0061`, 65) + `"`, ""},
 		{"absent", "", ""},
-		{"unknown", `,"integration":"https://example.com/"`, ""},
+		{"empty", `,"integration":""`, ""},
+		{"punctuation only", `,"integration":"- ._"`, ""},
+		{"leading space", `,"integration":" app"`, ""},
+		{"trailing escaped space", `,"integration":"app\u0020"`, ""},
+		{"URL", `,"integration":"https://example.com/"`, ""},
+		{"slash", `,"integration":"my/app"`, ""},
+		{"quote", `,"integration":"my\"app"`, ""},
+		{"markup", `,"integration":"<app>"`, ""},
+		{"control", `,"integration":"my\tapp"`, ""},
+		{"non-ASCII", `,"integration":"café"`, ""},
+		{"null", `,"integration":null`, ""},
+		{"number", `,"integration":1`, ""},
+		{"boolean", `,"integration":true`, ""},
+		{"array", `,"integration":["axum"]`, ""},
 		{"wrong type", `,"integration":{"name":"axum"}`, ""},
-		{"oversized", `,"integration":"` + strings.Repeat("a", 256) + `"`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := newStatliteMetricsServer(t, http.StatusOK, `{"schema":"statlite-metrics/v1","status":"UP","metrics":{"requests_total":3}`+tc.field+`}`)

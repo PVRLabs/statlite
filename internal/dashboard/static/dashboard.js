@@ -940,6 +940,7 @@ const metricsV1Recipes = new Map([
   ["express", ["Express", "integrate/node/express.md", v8Heap]],
   ["adonisjs", ["AdonisJS", "integrate/node/adonisjs.md", v8Heap]],
   ["tanstack-start", ["TanStack Start", "integrate/node/tanstack-start.md", v8Heap]],
+  ["nextjs", ["Next.js", "integrate/node/nextjs.md", v8Heap]],
   ["vue-nuxt", ["Vue/Nuxt", "integrate/node/vue-nuxt.md", v8Heap]],
   ["net-http", ["Go net/http", "integrate/go/net-http.md", goHeap, true]],
   ["gin", ["Gin", "integrate/go/gin.md", goHeap, true]],
@@ -986,6 +987,10 @@ function renderIntegrationContext(type, integration) {
         : "Collects metrics from " + framework + " through a StatLite Metrics v1 endpoint.";
       runtime = (estimatedCPU ? "Estimated CPU" : "CPU") + " usage in cores. Memory is " + memory + ".";
       guide = path;
+    } else if (typeof integration === "string" && integration.length > 0) {
+      label = integration.replace(/^[a-z]/, first => first.toUpperCase());
+      suffix = " · Metrics v1";
+      guide = "";
     }
   } else if (native) {
     const [, cpu, memory] = native;

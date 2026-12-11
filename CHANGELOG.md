@@ -6,6 +6,7 @@ a fallback when a section is missing.
 
 ## Unreleased
 
+- Recognize Next.js in the dashboard and show labels for custom Metrics v1 producers.
 - Refresh dashboard history according to the selected range. The 1h and 24h
   charts refresh every 30 seconds, 7d every minute, 30d every two minutes, and
   90d every five minutes. Current status, latest readings, Attention, and

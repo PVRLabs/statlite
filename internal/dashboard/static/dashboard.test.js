@@ -1419,6 +1419,7 @@ test("selected integration help updates across recipes, native targets, and gene
       ["axum", "Axum", "rust/axum.md", "CPU usage in cores. Memory is resident set size (RSS) on Linux."],
       ["actix-web", "Actix Web", "rust/actix-web.md", "CPU usage in cores. Memory is resident set size (RSS) on Linux."],
       ["express", "Express", "node/express.md", "CPU usage in cores. Memory is V8 heap used."],
+      ["nextjs", "Next.js", "node/nextjs.md", "CPU usage in cores. Memory is V8 heap used."],
       ["gin", "Gin", "go/gin.md", "Estimated CPU usage in cores. Memory is currently allocated Go heap."]
     ]) {
       dashboard.renderSummary({ targets, selected_target: recipe, metrics_v1_integration: id });
@@ -1427,16 +1428,33 @@ test("selected integration help updates across recipes, native targets, and gene
       assert.equal(runtime.textContent, measurement);
     }
 
+    dashboard.renderSummary({ targets, selected_target: recipe });
+    const genericHelp = help.textContent;
+    dashboard.renderSummary({ targets, selected_target: recipe, metrics_v1_integration: "nextjs" });
+    for (const [id, expected] of [
+      ["my-framework", "My-framework"],
+      ["myApp", "MyApp"],
+      ["My  Framework-v1.2", "My  Framework-v1.2"],
+      ["2nd_app", "2nd_app"],
+      ["__proto__", "__proto__"]
+    ]) {
+      dashboard.renderSummary({ targets, selected_target: recipe, metrics_v1_integration: id });
+      assert.equal(link.textContent, expected);
+      assert.equal(link.attributes.href, undefined);
+      assert.equal(suffix.textContent, " · Metrics v1");
+      assert.equal(help.textContent, genericHelp);
+      assert.equal(runtime.textContent, dashboard.runtimeHelp());
+    }
+
     dashboard.renderSummary({ targets, selected_target: native, metrics_v1_integration: "axum" });
     assertGuide("Express", "targets/express.md");
     assert.match(help.textContent, /Prometheus exporter/);
     assert.equal(runtime.textContent, "CPU usage in cores. Memory is V8 heap used.");
 
-    for (const id of [undefined, "https://example.com/", "__proto__"]) {
-      dashboard.renderSummary({ targets, selected_target: recipe, metrics_v1_integration: id });
-      assertGuide("StatLite Metrics v1", "integrate/README.md");
-      assert.equal(runtime.textContent, dashboard.runtimeHelp());
-    }
+    dashboard.renderSummary({ targets, selected_target: recipe });
+    assertGuide("StatLite Metrics v1", "integrate/README.md");
+    assert.equal(help.textContent, genericHelp);
+    assert.equal(runtime.textContent, dashboard.runtimeHelp());
 
     dashboard.renderSummary({ targets, selected_target: {} });
     assert.equal(link.attributes.href, undefined);

@@ -114,6 +114,10 @@ Framework guides use this sequence:
     Omit pooled request latency percentiles from short, mixed-route trials.
 11. Canonical references and criteria for possible future first-class support.
 
+For a published recipe with a distinct `integration` identifier, add its
+friendly label, guide path, and runtime measurement help to the dashboard's
+`metricsV1Recipes` mapping and cover the presentation in the dashboard tests.
+
 The [v1 specification](../statlite-metrics-v1.md) remains authoritative for
 the wire contract. See [configuration](../configuration.md) for all StatLite
 options and [target inspection](../configuration.md#discover-a-target-with-inspect)

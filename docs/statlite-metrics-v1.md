@@ -74,12 +74,10 @@ optional. `status` is application-defined; v1 does not impose a status enum.
 `started_at` uses RFC 3339 and is recommended because it improves restart
 detection.
 
-The optional `integration` field is an additive v1 extension and does not
-change the `schema` value. For the documented recipes, the dashboard assumes
-recipe version 1. Missing, malformed, or unrecognized identifiers leave the
-dashboard on generic Metrics v1 help. The identifier is descriptive and does
-not change the target type or establish the provenance of historical samples.
-Consumers that do not use the field can safely ignore it.
+The optional `integration` field identifies the producer implementation for
+informational purposes. It does not affect metric collection or establish the
+provenance of historical samples. Consumers may safely ignore it.
+It is an additive v1 extension and does not change the `schema` value.
 
 The required `status` field is the producer's application-level operational
 assertion for this profile. It is not proof that every dependency is healthy.
@@ -106,7 +104,7 @@ copyable implementations, runnable examples, and setup instructions.
 | Field | Type | Unit | Optional | Semantics |
 |---|---|---|---|---|
 | `schema` | string | N/A | No | Must be `statlite-metrics/v1`. |
-| `integration` | string | N/A | Yes | Non-empty identifier for the documented producer implementation family, such as `express`, `django`, `fastapi`, or `statlite-self-monitoring`. It is informational provenance for troubleshooting, not runtime detection or an authenticated assertion. The internal dashboard uses recognized identifiers from the latest poll to show the framework name linked to its public recipe guide and explain its runtime measurements. It does not affect collection semantics. |
+| `integration` | string | N/A | Yes | Informational producer identifier, such as `express`, `nextjs`, or `statlite-self-monitoring`. See the identifier rules below. |
 | `status` | string | N/A | No | Non-empty application health/status text. |
 | `database_status` | string | N/A | Yes | Non-empty status text for an application database dependency when the producer can safely determine it. StatLite self-monitoring emits `UP` or `DOWN` from a cached SQLite `PingContext` check, refreshed on startup and every 60 seconds; a closed local store reports `DOWN` immediately. |
 | `started_at` | string | RFC 3339 timestamp | Yes | Process start time; recommended for restart detection. |
@@ -194,17 +192,25 @@ Self-monitoring does not supply measurements for a remote application host.
 
 The configured StatLite target name is authoritative. The application should
 not provide `target_name`, polling timestamps, or other StatLite-owned metadata.
-When emitting `integration`, use a stable lowercase identifier, preferably
-kebab-case. Producers copied from a documented framework integration should
-emit that implementation family's identifier. Custom producers may choose
-their own identifier or omit it. StatLite's built-in
+An `integration` identifier must contain 1–64 decoded ASCII characters using
+letters, digits, ordinary spaces, periods, hyphens, or underscores. It must
+contain at least one letter or digit and have no leading or trailing spaces.
+JSON escapes are allowed for valid characters, with a 386-byte limit on the
+raw JSON value including quotes. StatLite silently ignores invalid identifiers
+and continues collecting metrics.
+
+Choose a stable identifier, preferably lowercase kebab-case. Producers copied
+from a documented framework integration should emit that implementation
+family's identifier. Custom producers may choose their own identifier or omit
+it. StatLite's built-in
 `/statlite/metrics` endpoint emits `integration: "statlite-self-monitoring"` to
 distinguish its producer implementation from application-owned integrations.
 Consumers must treat it as untrusted informational metadata rather than proof
 of the producer's framework or runtime.
 
-Unknown fields are ignored for forward compatibility. Invalid optional fields
-are skipped and reported as warnings without discarding otherwise valid metrics.
+Unknown fields are ignored for forward compatibility. For other optional
+fields, StatLite skips invalid values and reports warnings while collecting
+valid metrics.
 
 ## Multiple processes
 

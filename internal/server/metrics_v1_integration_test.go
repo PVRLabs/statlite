@@ -56,8 +56,9 @@ func TestDashboardSummaryUsesSelectedLatestMetricsV1Integration(t *testing.T) {
 	assertSummary("app", "")
 	for _, poll := range []struct{ field, want string }{
 		{`,"integration":"axum"`, "axum"},
-		{`,"integration":"express"`, "express"},
-		{`,"integration":"unknown"`, ""},
+		{`,"integration":"nextjs"`, "nextjs"},
+		{`,"integration":"my Framework-v1.2_custom"`, "my Framework-v1.2_custom"},
+		{`,"integration":"<app>"`, ""},
 		{"", ""},
 	} {
 		fields.Store(poll.field)
