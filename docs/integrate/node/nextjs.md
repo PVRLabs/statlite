@@ -55,12 +55,13 @@ restart and the request charts resume from a fresh counter baseline.
 - Completed responses include cached or static output served by this process,
   route and framework errors, redirects, and streaming responses that finish.
   Redirect hops are separate HTTP requests. An exception counts as an HTTP
-  error when the delivered status is 4xx or 5xx.
+  error when the delivered status is 4xx or 5xx. Rendering errors after the
+  server sends HTTP headers may be absent from 5xx metrics.
 - Duration spans request start through Node response finish. It includes time
   spent producing a stream and measures server-side handoff for transmission.
-  An aborted response with no finish or an upgraded connection supplies no
-  completed-response observation. Traffic served entirely by a CDN or proxy
-  is outside the process.
+  A client disconnect before response completion may leave the request
+  uncounted. Upgraded connections supply no completed-response observation.
+  Traffic served entirely by a CDN or proxy is outside the process.
 - StatLite derives interval request counts, exact 404, grouped 4xx and 5xx,
   and average latency. Attention uses completed requests and 5xx from the same
   population. Process start time identifies restarts. CPU is in logical cores,
@@ -69,8 +70,11 @@ restart and the request charts resume from a fresh counter baseline.
   health, and Server Action business results require their own application
   checks.
 
-Subscriber exceptions are contained and malformed diagnostic events are
-dropped. A change to the experimental event contract can reduce coverage
+Both synchronous subscribers catch exceptions and drop failed observations.
+The finish subscriber removes the request timing entry before accounting.
+Timing entries use weak references, so the observer does not keep unfinished
+responses alive. Runtime sampling and JSON serialization happen on scrape.
+A change to the experimental event contract can reduce coverage
 while the application and scrape still respond. Test known traffic on runtime
 upgrades. Use a single serving HTTP listener, and review route exclusion if
 you add a base path, rewrite, or scrape alias. Edge, serverless, static
