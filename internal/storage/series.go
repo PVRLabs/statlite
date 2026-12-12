@@ -114,9 +114,20 @@ func (s *Store) seriesForPolls(ctx context.Context, db seriesQuerier, targetName
 	if ids != nil && len(ids) == 0 {
 		return &Series{Start: start.UTC(), End: end.UTC(), Points: []SeriesPoint{}}, nil
 	}
-	previous := make(map[string]counterValue, len(seriesCounterKeys))
 	series := &Series{Start: start.UTC(), End: end.UTC()}
-	err := readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) error {
+	err := readSeriesPoints(ctx, db, targetName, start, end, ids, retentionCutoff, func(point SeriesPoint) {
+		series.Points = append(series.Points, point)
+	})
+	if err != nil {
+		return nil, err
+	}
+	series.finishPoints()
+	return series, nil
+}
+
+func readSeriesPoints(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, retentionCutoff time.Time, visit func(SeriesPoint)) error {
+	previous := make(map[string]counterValue, len(seriesCounterKeys))
+	return readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) error {
 		for _, key := range seriesCounterKeys {
 			if poll.samples[key].kind != collector.MetricKindCounter {
 				continue
@@ -133,14 +144,11 @@ func (s *Store) seriesForPolls(ctx context.Context, db seriesQuerier, targetName
 			}
 		}
 		// Also records this poll's counters, even when no baseline was found.
-		series.appendPoll(poll, previous)
+		if point, include := buildSeriesPoint(&poll, previous, start); include {
+			visit(point)
+		}
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	series.finishPoints()
-	return series, nil
 }
 
 func readSeriesPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, byID bool, visit func(pollSamples) error) error {
@@ -308,11 +316,14 @@ func setCurrentHostDisk(series *Series) {
 	if len(series.Points) == 0 {
 		return
 	}
-	point := series.Points[len(series.Points)-1]
+	series.CurrentHostDisk = currentHostDisk(series.Points[len(series.Points)-1])
+}
+
+func currentHostDisk(point SeriesPoint) *HostDiskCurrent {
 	if point.HostDiskUsedBytes == nil || point.HostDiskTotalBytes == nil || point.HostDiskUsage == nil {
-		return
+		return nil
 	}
-	series.CurrentHostDisk = &HostDiskCurrent{
+	return &HostDiskCurrent{
 		UsedBytes:  *point.HostDiskUsedBytes,
 		TotalBytes: *point.HostDiskTotalBytes,
 		Usage:      *point.HostDiskUsage,

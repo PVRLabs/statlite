@@ -308,8 +308,8 @@ func (m *Monitor) Series(ctx context.Context, start, end time.Time) (*storage.Se
 	return m.store.Series(ctx, m.targetName, start, end)
 }
 
-func (m *Monitor) DashboardSeries(ctx context.Context, start, end time.Time, bucket time.Duration) (*storage.Series, error) {
-	return m.store.DashboardSeries(ctx, m.targetName, start, end, bucket)
+func (m *Monitor) DashboardSeries(ctx context.Context, start, end time.Time, query storage.DashboardQuery) (*storage.Series, error) {
+	return m.store.DashboardSeries(ctx, m.targetName, start, end, query)
 }
 
 func (m *Monitor) DashboardCurrent(ctx context.Context, start, end time.Time) (*storage.Series, error) {

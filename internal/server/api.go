@@ -100,7 +100,7 @@ func (s *Server) handleSummary(w http.ResponseWriter, r *http.Request) {
 				if current, err := target.Monitor.DashboardCurrent(r.Context(), start, end); err == nil {
 					storage.ConfigureDashboardCPU(current, dashboardCPUUnit(target.Metadata.Type))
 					if clamped {
-						clearCutoffCounterBaseline(current, cutoff)
+						storage.ClearCutoffCounterBaseline(current, cutoff)
 					}
 					resp.LatestPoint = current.LatestPoint
 					resp.CurrentHostDisk = current.CurrentHostDisk
@@ -134,32 +134,24 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	start, cutoff, clamped := s.clampToRetention(start)
+	start, _, clamped := s.clampToRetention(start)
 	if !start.Before(end) {
 		writeJSON(w, http.StatusOK, &storage.Series{Start: start, End: end, Points: []storage.SeriesPoint{}})
 		return
 	}
 	target := s.selectedTarget(r)
 	bucket := dashboardBucketDuration(dashRange)
-	var series *storage.Series
 	if s.rawSeries {
-		series, err = target.Monitor.Series(r.Context(), start, end)
-	} else {
-		series, err = target.Monitor.DashboardSeries(r.Context(), start, end, bucket)
+		bucket = 0
 	}
+	series, err := target.Monitor.DashboardSeries(r.Context(), start, end, storage.DashboardQuery{
+		Bucket: bucket, CPUUnit: dashboardCPUUnit(target.Metadata.Type), Clamped: clamped,
+	})
 	if err != nil {
 		http.Error(w, fmt.Sprintf("target %q: %v", target.Metadata.Name, err), http.StatusInternalServerError)
 		return
 	}
-	storage.ConfigureDashboardCPU(series, dashboardCPUUnit(target.Metadata.Type))
-	if clamped {
-		clearCutoffCounterBaseline(series, cutoff)
-	}
-	// Aggregate after restart-aware deltas using the explicit dashboard scale.
-	// Sparse series (at most one point per bucket) stay at native resolution.
-	if !s.rawSeries {
-		series = storage.AggregateSeries(series, bucket)
-	}
+	series = storage.AggregateSeries(series, bucket)
 	writeJSON(w, http.StatusOK, series)
 }
 

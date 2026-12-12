@@ -2492,7 +2492,7 @@ func TestClearCutoffCounterBaselineClearsEarliestRetainedPoint(t *testing.T) {
 		},
 	}
 
-	clearCutoffCounterBaseline(series, cutoff)
+	storage.ClearCutoffCounterBaseline(series, cutoff)
 
 	if series.Points[0].Requests == nil || *series.Points[0].Requests != laterRequests {
 		t.Fatalf("later retained requests = %v, want preserved", series.Points[0].Requests)
@@ -2517,7 +2517,7 @@ func TestClearCutoffCounterBaselineClearsMatchingLatestRawPoint(t *testing.T) {
 		Points:      []storage.SeriesPoint{{PollID: 3, Timestamp: cutoff, Requests: &requests}},
 	}
 
-	clearCutoffCounterBaseline(series, cutoff)
+	storage.ClearCutoffCounterBaseline(series, cutoff)
 
 	if series.LatestPoint.Requests != nil {
 		t.Fatalf("latest raw point requests = %v, want nil", *series.LatestPoint.Requests)

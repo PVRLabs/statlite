@@ -40,10 +40,12 @@ fixed integration boundaries, and a local-first dashboard.
 StatLite must remain inexpensive enough to run on the small applications and
 servers it monitors. New dependencies, background work, and sampling behavior
 should be evaluated for their memory, CPU, disk, and network cost. Queries and
-API responses should remain bounded as retained history grows. Production
-defaults should favor a small steady-state footprint; faster local-demo
-settings must be clearly labeled. Monitoring should not materially change the
-workload being observed.
+API responses should remain bounded as retained history grows. Dashboard
+queries, including fallback paths, should use memory bounded by output
+resolution rather than raw historical sample volume. Production defaults
+should favor a small steady-state footprint. Label faster local-demo
+settings clearly. Monitoring should not materially change the workload being
+observed.
 
 Every normalized metric must have a concrete dashboard, health, diagnostic, or
 internal operational purpose. The core product favors low overhead, simple
@@ -375,19 +377,22 @@ metric collection. Attention is enabled by default and can be disabled
 globally. See the [Attention guide](attention.md) for thresholds, configuration,
 and detailed behavior.
 
-The supported dashboard ranges are the last hour, last 24 hours, 7 days, and 30 days.
+The dashboard covers the last hour, 24 hours, 7 days, 30 days, or 90 days.
 The dashboard is intentionally simple, local-first, and collector-neutral.
 
-The 7-day and 30-day charts use coarse sampling: the first and last polls per
-application run in each UTC chart bucket (30 minutes and 2 hours respectively).
+The 7-day, 30-day, and 90-day charts normally sample the first and last polls
+for each application run in each UTC bucket. Bucket widths are 30 minutes
+for 7 days, 2 hours for 30 days, and 6 hours for 90 days.
 Gauges can miss intermediate spikes. Request and error counts, their placement
 in time, and average latency can differ from raw-history calculations when
 skipped polls contain missing counters or resets within the same application
 run. These charts are approximate overviews. Latest values and current disk
 readings retain native sample and counter-baseline semantics. The 1-hour and
 24-hour paths are unchanged, and raw stored samples remain authoritative.
-Excessive application-run churn or failed-poll groups fall back to reading the
-full raw series when selection would exceed 4096 poll IDs.
+If frequent restarts or failed-poll groups push the selection above 4,096 poll
+IDs, the dashboard streams raw polls in chronological order and aggregates
+them into the same chart buckets as it reads. This fallback keeps memory
+bounded by chart resolution without holding the full series in memory.
 
 ## Non-goals
 

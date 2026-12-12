@@ -87,7 +87,7 @@ func TestDashboardLatestReusesPreWindowBaseline(t *testing.T) {
 			}
 			defer tx.Rollback()
 			q := &dashboardBaselineReads{seriesQuerier: tx}
-			got, err := s.dashboardSeries(t.Context(), q, "app", start, latest.Add(time.Minute), 30*time.Minute, false)
+			got, err := s.dashboardSeries(t.Context(), q, "app", start, latest.Add(time.Minute), DashboardQuery{Bucket: 30 * time.Minute}, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -169,7 +169,7 @@ func TestDashboardThirtyDaysWithFailedPollsStaysSampled(t *testing.T) {
 	if len(ids) != 4*buckets {
 		t.Fatalf("selected %d IDs, want %d including failed polls", len(ids), 4*buckets)
 	}
-	got, err := s.DashboardSeries(t.Context(), "app", start, end, 2*time.Hour)
+	got, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: 2 * time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +258,7 @@ func TestDashboardSeriesCounterBaselineDemand(t *testing.T) {
 			want.LatestPoint, want.CurrentHostDisk, want.FirstPollID = raw.LatestPoint, raw.CurrentHostDisk, raw.FirstPollID
 
 			q := &dashboardBaselineReads{seriesQuerier: s.db}
-			got, err := s.dashboardSeries(t.Context(), q, "app", start, end, bucket, false)
+			got, err := s.dashboardSeries(t.Context(), q, "app", start, end, DashboardQuery{Bucket: bucket}, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -381,7 +381,7 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 	}
 
 	dashboard := &dashboardBaselineReads{seriesQuerier: s.db}
-	sampled, err := s.dashboardSeries(ctx, dashboard, "app", start, end, 6*time.Hour, false)
+	sampled, err := s.dashboardSeries(ctx, dashboard, "app", start, end, DashboardQuery{Bucket: 6 * time.Hour}, false)
 	if err != nil {
 		t.Fatal(err)
 	}

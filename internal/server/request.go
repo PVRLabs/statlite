@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/pvrlabs/statlite/internal/monitor"
-	"github.com/pvrlabs/statlite/internal/storage"
 )
 
 func (s *Server) selectedTarget(r *http.Request) monitor.ManagedTarget {
@@ -95,40 +94,6 @@ func (s *Server) clampToRetention(start time.Time) (time.Time, time.Time, bool) 
 		return cutoff, cutoff, true
 	}
 	return start, cutoff, false
-}
-
-func clearCutoffCounterBaseline(series *storage.Series, cutoff time.Time) {
-	if series == nil {
-		return
-	}
-	if series.FirstPollID != 0 && series.LatestPoint != nil &&
-		series.LatestPoint.PollID == series.FirstPollID && !series.LatestPoint.Timestamp.Before(cutoff) {
-		clearSeriesCounterFields(series.LatestPoint)
-	}
-	// The first point at or after the retained cutoff is the new counter baseline.
-	// Search by timestamp rather than assuming storage order.
-	cutoffIndex := -1
-	for i, point := range series.Points {
-		if point.Timestamp.Before(cutoff) {
-			continue
-		}
-		if cutoffIndex == -1 || point.Timestamp.Before(series.Points[cutoffIndex].Timestamp) {
-			cutoffIndex = i
-		}
-	}
-	if cutoffIndex == -1 {
-		return
-	}
-	cutoffPoint := &series.Points[cutoffIndex]
-	clearSeriesCounterFields(cutoffPoint)
-}
-
-func clearSeriesCounterFields(point *storage.SeriesPoint) {
-	point.Requests = nil
-	point.HTTP404 = nil
-	point.HTTP4xx = nil
-	point.HTTP5xx = nil
-	point.AverageLatencySeconds = nil
 }
 
 func parseRangeAt(r *http.Request, now time.Time) (time.Time, time.Time, DashboardRange, error) {

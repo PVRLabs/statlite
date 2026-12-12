@@ -206,7 +206,7 @@ func TestCaddyStoredContinuity(t *testing.T) {
 				}
 			}
 			for _, bucket := range []time.Duration{30 * time.Minute, 2 * time.Hour} {
-				sampled, err := mon.DashboardSeries(ctx, start, end, bucket)
+				sampled, err := mon.DashboardSeries(ctx, start, end, storage.DashboardQuery{Bucket: bucket})
 				if err != nil {
 					t.Fatal(err)
 				}

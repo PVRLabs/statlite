@@ -12,6 +12,7 @@ import (
 	"github.com/pvrlabs/statlite/internal/collector"
 	"github.com/pvrlabs/statlite/internal/config"
 	"github.com/pvrlabs/statlite/internal/prometheus"
+	"github.com/pvrlabs/statlite/internal/storage"
 )
 
 type traefikTestTransport struct {
@@ -101,7 +102,7 @@ func TestTraefikStoredContinuity(t *testing.T) {
 	for _, sampled := range []bool{false, true} {
 		series, err := mon.Series(ctx, base, end)
 		if sampled {
-			series, err = mon.DashboardSeries(ctx, base, end, time.Minute)
+			series, err = mon.DashboardSeries(ctx, base, end, storage.DashboardQuery{Bucket: time.Minute})
 		}
 		if err != nil {
 			t.Fatal(err)

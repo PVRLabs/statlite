@@ -18,26 +18,44 @@ import (
 // successful endpoints while keeping selection state and query size bounded.
 const dashboardPollLimit = PublicMetricsPollLimit
 
-// DashboardSeries returns endpoint-sampled chart points for the 7d/30d/90d bucket
-// scales, with independently derived native latest values. Other scales keep
-// the ordinary series path. Callers aggregate the returned chart points.
-//
-// Long-range gauges and counters are approximate: skipped missing samples or
-// same-run resets can change counter totals, bucket attribution, and latency.
-// Raw samples remain authoritative; no stored data is changed.
-func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, end time.Time, bucket time.Duration) (*Series, error) {
-	if bucket != 30*time.Minute && bucket != 2*time.Hour && bucket != 6*time.Hour {
-		return s.Series(ctx, targetName, start, end)
+// DashboardQuery carries the settings applied before chart aggregation.
+type DashboardQuery struct {
+	Bucket  time.Duration
+	CPUUnit string
+	Clamped bool // Start is the retention cutoff.
+}
+
+// DashboardSeries returns chart points with native latest values. Long ranges
+// normally sample endpoints. When endpoint selection exceeds its cap, aggregate
+// the raw points while reading them. Callers can aggregate either result.
+func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, end time.Time, query DashboardQuery) (*Series, error) {
+	switch query.Bucket {
+	case 30 * time.Minute, 2 * time.Hour, 6 * time.Hour:
+		return s.readDashboardSeries(ctx, targetName, start, end, query, false)
+	default:
+		series, err := s.Series(ctx, targetName, start, end)
+		if err == nil {
+			query.prepare(series)
+		}
+		return series, err
 	}
-	return s.readDashboardSeries(ctx, targetName, start, end, bucket, false)
+}
+
+func (q DashboardQuery) prepare(series *Series) {
+	if q.CPUUnit != "" {
+		ConfigureDashboardCPU(series, q.CPUUnit)
+	}
+	if q.Clamped {
+		ClearCutoffCounterBaseline(series, series.Start)
+	}
 }
 
 // DashboardCurrent reads only the native latest point and its counter baselines.
 func (s *Store) DashboardCurrent(ctx context.Context, targetName string, start, end time.Time) (*Series, error) {
-	return s.readDashboardSeries(ctx, targetName, start, end, 0, true)
+	return s.readDashboardSeries(ctx, targetName, start, end, DashboardQuery{}, true)
 }
 
-func (s *Store) readDashboardSeries(ctx context.Context, targetName string, start, end time.Time, bucket time.Duration, currentOnly bool) (*Series, error) {
+func (s *Store) readDashboardSeries(ctx context.Context, targetName string, start, end time.Time, query DashboardQuery, currentOnly bool) (*Series, error) {
 	if strings.TrimSpace(targetName) == "" {
 		return nil, fmt.Errorf("target name is required")
 	}
@@ -49,7 +67,7 @@ func (s *Store) readDashboardSeries(ctx context.Context, targetName string, star
 		return nil, fmt.Errorf("begin dashboard series read: %w", err)
 	}
 	defer tx.Rollback()
-	series, err := s.dashboardSeries(ctx, tx, targetName, start, end, bucket, currentOnly)
+	series, err := s.dashboardSeries(ctx, tx, targetName, start, end, query, currentOnly)
 	if err != nil {
 		return nil, err
 	}
@@ -59,17 +77,20 @@ func (s *Store) readDashboardSeries(ctx context.Context, targetName string, star
 	return series, nil
 }
 
-func (s *Store) dashboardSeries(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, bucket time.Duration, currentOnly bool) (*Series, error) {
+func (s *Store) dashboardSeries(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, query DashboardQuery, currentOnly bool) (*Series, error) {
 	var selected []pollSamples
 	if !currentOnly {
-		ids, err := dashboardPollIDs(ctx, db, targetName, start, end, bucket)
+		ids, err := dashboardPollIDs(ctx, db, targetName, start, end, query.Bucket)
 		if err != nil {
 			return nil, err
 		}
+		if ids == nil {
+			return streamDashboardBuckets(ctx, db, targetName, start, end, query)
+		}
 		if len(ids) == 0 {
-			// Nil means selection exceeded the cap; empty means no polls. The
-			// ordinary path handles both, including native latest on fallback.
-			return s.seriesForPolls(ctx, db, targetName, start, end, ids, time.Time{})
+			series := &Series{Start: start.UTC(), End: end.UTC(), Points: []SeriesPoint{}}
+			query.prepare(series)
+			return series, nil
 		}
 		selected, err = loadDashboardPolls(ctx, db, targetName, start, end, ids)
 		if err != nil {
@@ -94,7 +115,7 @@ WHERE t.name = ? AND p.started_at >= ? AND p.started_at <= ?
 ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 `, args...).Scan(&stamp)
 	if err == sql.ErrNoRows {
-		return &Series{Start: start.UTC(), End: end.UTC()}, nil
+		return &Series{Start: start.UTC(), End: end.UTC(), CPUUnit: query.CPUUnit}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("query native latest series timestamp: %w", err)
@@ -149,6 +170,64 @@ ORDER BY p.started_at ASC, p.id ASC LIMIT 1
 	if err != nil {
 		return nil, fmt.Errorf("query first native series poll: %w", err)
 	}
+	query.prepare(series)
+	return series, nil
+}
+
+// streamDashboardBuckets keeps at most one point per bucket plus the native
+// latest point. Preserve individual timestamps until a bucket has two points,
+// matching AggregateSeries for sparse windows.
+func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, query DashboardQuery) (*Series, error) {
+	series := &Series{Start: start.UTC(), End: end.UTC(), CPUUnit: query.CPUUnit}
+	var latest SeriesPoint
+	var acc *bucketAccumulator
+	add := func(point SeriesPoint) {
+		bucket := clockBucketStart(point.Timestamp, query.Bucket)
+		if bucket.Before(start) {
+			bucket = series.Start
+		}
+		if acc == nil || !acc.start.Equal(bucket) {
+			if acc != nil {
+				series.Points = append(series.Points, acc.point())
+			}
+			acc = newBucketAccumulator(bucket)
+		}
+		acc.add(point)
+	}
+	err := readSeriesPoints(ctx, db, targetName, start, end, nil, time.Time{}, func(point SeriesPoint) {
+		if query.CPUUnit != "" {
+			series.filterDashboardCPU(&point)
+		}
+		if series.LatestPoint == nil {
+			series.FirstPollID = point.PollID
+			if query.Clamped {
+				clearSeriesCounterFields(&point)
+			}
+			series.LatestPoint = &latest
+		}
+		latest = point
+		if acc == nil {
+			n := len(series.Points)
+			bucket := clockBucketStart(point.Timestamp, query.Bucket)
+			if n == 0 || !clockBucketStart(series.Points[n-1].Timestamp, query.Bucket).Equal(bucket) {
+				series.Points = append(series.Points, point)
+				return
+			}
+			sparse := series.Points
+			series.Points = nil
+			for _, prior := range sparse {
+				add(prior)
+			}
+		}
+		add(point)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if acc != nil {
+		series.Points = append(series.Points, acc.point())
+	}
+	series.CurrentHostDisk = currentHostDisk(latest)
 	return series, nil
 }
 
@@ -263,19 +342,55 @@ func ConfigureDashboardCPU(series *Series, unit string) {
 		return
 	}
 	series.CPUUnit = unit
-	filter := func(point *SeriesPoint) {
-		if point == nil || point.ProcessCPUUsage == nil {
-			return
-		}
-		if point.cpuUnit == "" {
-			series.CPUUnitAssumed = true
-		} else if point.cpuUnit != unit {
-			point.ProcessCPUUsage = nil
-			series.CPUUnitConflict = true
-		}
-	}
 	for i := range series.Points {
-		filter(&series.Points[i])
+		series.filterDashboardCPU(&series.Points[i])
 	}
-	filter(series.LatestPoint)
+	series.filterDashboardCPU(series.LatestPoint)
+}
+
+func (series *Series) filterDashboardCPU(point *SeriesPoint) {
+	if point == nil || point.ProcessCPUUsage == nil {
+		return
+	}
+	if point.cpuUnit == "" {
+		series.CPUUnitAssumed = true
+	} else if point.cpuUnit != series.CPUUnit {
+		point.ProcessCPUUsage = nil
+		series.CPUUnitConflict = true
+	}
+}
+
+// ClearCutoffCounterBaseline removes deltas across the retention boundary.
+func ClearCutoffCounterBaseline(series *Series, cutoff time.Time) {
+	if series == nil {
+		return
+	}
+	if series.FirstPollID != 0 && series.LatestPoint != nil &&
+		series.LatestPoint.PollID == series.FirstPollID && !series.LatestPoint.Timestamp.Before(cutoff) {
+		clearSeriesCounterFields(series.LatestPoint)
+	}
+	// The first point at or after the retained cutoff is the new counter baseline.
+	// Search by timestamp rather than assuming storage order.
+	cutoffIndex := -1
+	for i, point := range series.Points {
+		if point.Timestamp.Before(cutoff) {
+			continue
+		}
+		if cutoffIndex == -1 || point.Timestamp.Before(series.Points[cutoffIndex].Timestamp) {
+			cutoffIndex = i
+		}
+	}
+	if cutoffIndex == -1 {
+		return
+	}
+	cutoffPoint := &series.Points[cutoffIndex]
+	clearSeriesCounterFields(cutoffPoint)
+}
+
+func clearSeriesCounterFields(point *SeriesPoint) {
+	point.Requests = nil
+	point.HTTP404 = nil
+	point.HTTP4xx = nil
+	point.HTTP5xx = nil
+	point.AverageLatencySeconds = nil
 }

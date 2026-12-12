@@ -87,7 +87,7 @@ func TestDashboardSeriesSixHourUTCBoundaries(t *testing.T) {
 			map[string]float64{"http_requests_total": float64(i * 10)})
 	}
 	const bucket = 6 * time.Hour
-	series, err := s.DashboardSeries(t.Context(), "app", start, boundary.Add(time.Hour), bucket)
+	series, err := s.DashboardSeries(t.Context(), "app", start, boundary.Add(time.Hour), DashboardQuery{Bucket: bucket})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestDashboardSeriesDenseAndNativeLatest(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, bucket := range []time.Duration{0, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour} {
-		got, err := s.DashboardSeries(t.Context(), "app", start, end, bucket)
+		got, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: bucket})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -201,7 +201,7 @@ func TestDashboardSeriesLatestMissingSamplesAndRestarts(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			got, err := s.DashboardSeries(t.Context(), "app", start, end, 30*time.Minute)
+			got, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: 30 * time.Minute})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -255,10 +255,10 @@ func TestDashboardSeriesSelectionCapFallback(t *testing.T) {
 	if err != nil || len(ids) != dashboardPollLimit || !slices.Contains(ids, int64(dashboardPollLimit+1)) {
 		t.Fatalf("replacement: ids=%d err=%v", len(ids), err)
 	}
-	if _, err := s.DashboardSeries(t.Context(), "app", start, end, 30*time.Minute); err != nil {
+	if _, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: 30 * time.Minute}); err != nil {
 		t.Fatalf("query at selected-ID cap: %v", err)
 	}
-	// A new null-run group would exceed the bound; the complete native path wins.
+	// A new null-run group exceeds the bound and triggers streaming aggregation.
 	dashboardTestPoll(t, s, dashboardPollLimit+2, start.Add((dashboardPollLimit+1)*time.Second), nil, map[string]float64{"http_requests_total": 902})
 	ids, err = dashboardPollIDs(t.Context(), s.db, "app", start, end, 30*time.Minute)
 	if err != nil || ids != nil {
@@ -268,12 +268,54 @@ func TestDashboardSeriesSelectionCapFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.DashboardSeries(t.Context(), "app", start, end, 30*time.Minute)
+	got, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: 30 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Fatal("fallback differs from raw series")
+	if cap(got.Points) > 8 || !reflect.DeepEqual(got, AggregateSeries(want, 30*time.Minute)) {
+		t.Fatal("fallback must retain only buckets and match aggregated raw series")
+	}
+}
+
+func TestStreamDashboardBucketsMatchesNativeAggregation(t *testing.T) {
+	s := openTestStore(t)
+	defer s.Close()
+	start := time.Date(2026, 9, 1, 0, 5, 0, 0, time.UTC)
+	for i, minute := range []int{-1, 1, 29, 58, 59} {
+		dashboardTestPoll(t, s, int64(i+1), start.Add(time.Duration(minute)*time.Minute), nil, map[string]float64{
+			"http_requests_total":             float64(i * i),
+			"http_request_time_total_seconds": float64(i),
+			"process_cpu_usage":               float64(i),
+			"host_disk_used_bytes":            float64(i),
+			"host_disk_total_bytes":           100,
+		})
+	}
+	if _, err := s.db.Exec("UPDATE metric_samples SET unit='ratio' WHERE poll_id=4 AND metric_key='process_cpu_usage'"); err != nil {
+		t.Fatal(err)
+	}
+	query := DashboardQuery{Bucket: 30 * time.Minute, CPUUnit: "cores", Clamped: true}
+	// Cover a single point, a sparse window, then a collision in the last bucket.
+	for _, duration := range []time.Duration{time.Minute, 58 * time.Minute, time.Hour} {
+		end := start.Add(duration)
+		raw, err := s.Series(t.Context(), "app", start, end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ConfigureDashboardCPU(raw, query.CPUUnit)
+		ClearCutoffCounterBaseline(raw, start)
+		want := AggregateSeries(raw, query.Bucket)
+		tx, err := s.db.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := streamDashboardBuckets(t.Context(), tx, "app", start, end, query)
+		tx.Rollback()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%v: streamed result %+v differs from aggregated raw %+v", duration, got, want)
+		}
 	}
 }
 
@@ -311,7 +353,7 @@ func TestDashboardSeriesReadSnapshot(t *testing.T) {
 		dashboardTestPoll(t, s, int64(i+2), start.Add(time.Duration(i)*time.Minute), nil, map[string]float64{"http_requests_total": float64(100 + i*10), "host_disk_used_bytes": 10, "host_disk_total_bytes": 100})
 	}
 	end := start.Add(5 * time.Minute)
-	want, err := s.DashboardSeries(t.Context(), "app", start, end, 30*time.Minute)
+	want, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: 30 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +374,7 @@ func TestDashboardSeriesReadSnapshot(t *testing.T) {
 			t.Fatal(err)
 		}
 	}}
-	got, err := s.dashboardSeries(t.Context(), q, "app", start, end, 30*time.Minute, false)
+	got, err := s.dashboardSeries(t.Context(), q, "app", start, end, DashboardQuery{Bucket: 30 * time.Minute}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +387,7 @@ func TestDashboardSeriesReadSnapshot(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	after, err := s.DashboardSeries(t.Context(), "app", start, end, 30*time.Minute)
+	after, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: 30 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +402,7 @@ func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	const bucket = 6 * time.Hour
 	end := start.Add(3 * bucket)
-	got, err := s.DashboardSeries(t.Context(), "missing", start, end, bucket)
+	got, err := s.DashboardSeries(t.Context(), "missing", start, end, DashboardQuery{Bucket: bucket})
 	if err != nil || len(got.Points) != 0 || got.LatestPoint != nil || got.CurrentHostDisk != nil {
 		t.Fatalf("empty: %v %v", got, err)
 	}
@@ -371,7 +413,7 @@ func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err = s.DashboardSeries(t.Context(), "app", start, end, bucket)
+	got, err = s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{Bucket: bucket})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,13 +424,13 @@ func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 		target     string
 		start, end time.Time
 	}{{" ", start, end}, {"app", end, start}, {"app", end, end}} {
-		if _, err := s.DashboardSeries(t.Context(), tc.target, tc.start, tc.end, bucket); err == nil {
+		if _, err := s.DashboardSeries(t.Context(), tc.target, tc.start, tc.end, DashboardQuery{Bucket: bucket}); err == nil {
 			t.Fatal("expected validation error")
 		}
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := s.DashboardSeries(ctx, "app", start, end, bucket); err == nil {
+	if _, err := s.DashboardSeries(ctx, "app", start, end, DashboardQuery{Bucket: bucket}); err == nil {
 		t.Fatal("expected cancellation")
 	}
 	if err := s.Ping(t.Context()); err != nil {

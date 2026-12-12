@@ -60,7 +60,7 @@ func TestDashboardSeriesAcceptedCounterApproximations(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sampled, err := s.DashboardSeries(ctx, "edge", start, end, bucket)
+			sampled, err := s.DashboardSeries(ctx, "edge", start, end, DashboardQuery{Bucket: bucket})
 			if err != nil {
 				t.Fatal(err)
 			}

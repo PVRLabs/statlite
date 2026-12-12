@@ -21,7 +21,7 @@ func (s *Server) readPublicMetrics(ctx context.Context, target monitor.ManagedTa
 		return storage.PublicMetricSeries{}, err
 	}
 	if clamped {
-		clearCutoffCounterBaseline(series, cutoff)
+		storage.ClearCutoffCounterBaseline(series, cutoff)
 	}
 	return storage.GroupPublicMetrics(series), nil
 }
