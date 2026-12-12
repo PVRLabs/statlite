@@ -57,7 +57,6 @@ function attachInteractions() {
 
   document.getElementById("target-select").addEventListener("change", (event) => {
     state.target = event.target.value;
-    renderIntegrationContext(event.target.selectedOptions?.[0]?.dataset.type);
     updateURL();
     refresh();
   });
@@ -222,6 +221,9 @@ async function refresh(includeAttention = true, forceHistory = true) {
     state.historyRequest = null;
   }
   if (state.selectionQuery !== query) {
+    if (state.selectionQuery && new URLSearchParams(state.selectionQuery).get("target") !== state.target) {
+      clearTargetSummary();
+    }
     state.selectionQuery = query;
     state.historyDue = 0;
     state.renderedSeriesQuery = "";
@@ -469,6 +471,19 @@ async function fetchJSON(path, signal) {
   return response.json();
 }
 
+function clearTargetSummary() {
+  const type = document.getElementById("target-select").selectedOptions?.[0]?.dataset.type;
+  renderSelectedTarget({ name: state.target, type }, {});
+  renderApplicationStatus(targetPresentation({}));
+  renderDatabaseHealth();
+  renderPollStatus({});
+  setText("poll-status-state", "Unavailable");
+  setText("process-start", "Unavailable");
+  setText("restart-detected", "Unavailable");
+  setText("failures", "Unavailable");
+  document.getElementById("latest-json").textContent = "";
+}
+
 function renderSummary(summary) {
   const latest = summary.latest || {};
   const result = latest.result || {};
@@ -679,24 +694,10 @@ function renderRestart(summary) {
 
 function renderTargetContext(targets, selected, integration) {
   const select = document.getElementById("target-select");
-  const name = selected.name || "Unavailable";
-  const endpoint = selected.endpoint || "Endpoint unavailable";
   const multiple = targets.length > 1;
   const selectedSummary = targets.find((target) => (target.metadata || {}).name === selected.name) || {};
-  const selectedPresentation = targetPresentation(selectedSummary);
-  const targetStatus = document.getElementById("target-status");
-
-  targetStatus.className = "target-status " + selectedPresentation.tone;
-  targetStatus.title = selectedPresentation.accessibleLabel;
-  targetStatus.setAttribute("aria-label", selectedPresentation.accessibleLabel);
-  document.getElementById("target-name").textContent = name;
+  renderSelectedTarget(selected, selectedSummary, integration);
   document.getElementById("target-name").classList.toggle("hidden", multiple);
-  document.getElementById("target-endpoint").textContent = endpoint;
-  document.getElementById("target-endpoint").title = endpoint;
-  renderIntegrationContext(selected.type, integration);
-  const targetTypeNote = document.getElementById("target-type-note");
-  targetTypeNote.hidden = !["caddy", "traefik"].includes(String(selected.type || "").toLowerCase());
-  targetTypeNote.textContent = targetTypeNote.hidden ? "" : "For deeper application metrics, you can configure a direct StatLite integration.";
   select.classList.toggle("hidden", !multiple);
 
   if (!multiple) return;
@@ -712,6 +713,24 @@ function renderTargetContext(targets, selected, integration) {
     option.textContent = (metadata.name || "Unnamed target") + "  " + presentation.selectorSuffix;
     select.appendChild(option);
   });
+}
+
+function renderSelectedTarget(selected, selectedSummary, integration) {
+  const name = selected.name || "Unavailable";
+  const endpoint = selected.endpoint || "Endpoint unavailable";
+  const selectedPresentation = targetPresentation(selectedSummary);
+  const targetStatus = document.getElementById("target-status");
+
+  targetStatus.className = "target-status " + selectedPresentation.tone;
+  targetStatus.title = selectedPresentation.accessibleLabel;
+  targetStatus.setAttribute("aria-label", selectedPresentation.accessibleLabel);
+  document.getElementById("target-name").textContent = name;
+  document.getElementById("target-endpoint").textContent = endpoint;
+  document.getElementById("target-endpoint").title = endpoint;
+  renderIntegrationContext(selected.type, integration);
+  const targetTypeNote = document.getElementById("target-type-note");
+  targetTypeNote.hidden = !["caddy", "traefik"].includes(String(selected.type || "").toLowerCase());
+  targetTypeNote.textContent = targetTypeNote.hidden ? "" : "For deeper application metrics, you can configure a direct StatLite integration.";
 }
 
 function renderSeries(series) {

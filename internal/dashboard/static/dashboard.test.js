@@ -1180,6 +1180,45 @@ test("history and events report failures and only retain data for the current se
   assert.equal(eventsStatus.textContent, "");
 });
 
+test("switching targets clears the previous summary even if the next summary fails", async (t) => {
+  const previous = { document: global.document, window: global.window, fetch: global.fetch };
+  const document = dashboardDocument(false);
+  const element = id => document.getElementById(id);
+  Object.assign(global, {
+    document,
+    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    async fetch(path) {
+      if (path.includes("target=beta")) return { ok: false, status: 503 };
+      if (!path.startsWith("/api/summary")) return { ok: true, json: async () => [] };
+      return { ok: true, json: async () => ({
+        selected_target: { name: "alpha", endpoint: "alpha.example", type: "spring" },
+        latest: { result: { db_health_status: "UP", process_start_time: "2026-12-01T10:00:00Z" } },
+        latest_restart_status: "found", latest_restart: "2026-12-01T10:00:00Z",
+        monitor: { consecutive_poll_failures: 3, last_poll_error_summary: "alpha failed" }
+      }) };
+    }
+  });
+  t.after(() => Object.assign(global, previous));
+  dashboard.state.charts = chartStubs();
+  dashboard.state.target = "alpha";
+  await dashboard.refresh();
+  assert.match(element("db-health").innerHTML, /UP/);
+  assert.equal(element("poll-error").textContent, "alpha failed");
+  dashboard.state.target = "beta";
+  const pending = dashboard.refresh();
+  assert.equal(element("latest-json").textContent, "");
+  assert.equal(element("target-name").textContent, "beta");
+  await pending;
+  assert.match(element("app-status").innerHTML, /API error/);
+  assert.doesNotMatch(element("db-health").innerHTML, /UP/);
+  assert.equal(element("target-endpoint").title, "Endpoint unavailable");
+  assert.equal(element("poll-error").title, "");
+  assert.equal(element("poll-last-success").hidden, true);
+  for (const id of ["process-start", "restart-detected", "failures", "poll-status-state"]) {
+    assert.equal(element(id).textContent, "Unavailable");
+  }
+});
+
 function chartStubs() {
   const chart = (datasets) => ({ data: { labels: [], datasets: Array.from({ length: datasets }, () => ({ data: [] })) }, options: { scales: { y1: { title: {} } } }, update() {} });
   return { requests: chart(1), errors: chart(3), latency: chart(1), runtime: chart(2), hostRuntime: chart(3), hostDisk: chart(2) };
