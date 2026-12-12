@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-func dashboardTestPoll(t *testing.T, s *Store, id int64, at time.Time, run *int64, samples map[string]float64) {
+func dashboardTestPoll(t testing.TB, s *Store, id int64, at time.Time, run *int64, samples map[string]float64) {
 	t.Helper()
 	stamp := formatSortableTime(at)
 	if _, err := s.db.Exec(`INSERT INTO polls(id,target_id,app_run_id,started_at,finished_at,status) VALUES(?,1,?,?,?,'ok')`, id, nullableInt64(run), stamp, stamp); err != nil {
@@ -435,5 +435,84 @@ func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 	}
 	if err := s.Ping(t.Context()); err != nil {
 		t.Fatalf("connection leaked: %v", err)
+	}
+}
+
+func TestReadSeriesPollsTimestampBoundaries(t *testing.T) {
+	s := openTestStore(t)
+	defer s.Close()
+	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	for _, id := range []int64{1, 2, 3} {
+		dashboardTestPoll(t, s, id, start, nil, map[string]float64{"host_cpu_usage": float64(id), "host_memory_used_bytes": 10})
+	}
+	if _, err := s.db.Exec("UPDATE polls SET started_at=? WHERE id=1", start.Add(time.Minute).Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec("INSERT INTO metric_samples(poll_id,metric_key,metric_kind,value) VALUES(2,'host_cpu_usage','gauge',20)"); err != nil {
+		t.Fatal(err)
+	}
+	for _, byID := range []bool{false, true} {
+		var ids []int64
+		err := readSeriesPolls(t.Context(), s.db, "app", start, end, []int64{1, 2, 3}, byID, func(p pollSamples) error {
+			ids = append(ids, p.pollID)
+			want := start
+			if p.pollID == 1 {
+				want = start.Add(time.Minute)
+			}
+			if !p.timestamp.Equal(want) || p.samples["host_memory_used_bytes"].value != 10 || p.samples["host_cpu_usage"].value != map[int64]float64{1: 1, 2: 20, 3: 3}[p.pollID] {
+				t.Fatalf("byID=%v poll=%+v", byID, p)
+			}
+			return nil
+		})
+		want := []int64{2, 3, 1}
+		if byID {
+			want = []int64{1, 2, 3}
+		}
+		if err != nil || !slices.Equal(ids, want) {
+			t.Fatalf("byID=%v ids=%v want=%v err=%v", byID, ids, want, err)
+		}
+	}
+	if _, err := s.db.Exec("UPDATE polls SET started_at='2026-09-01T00:02:bad' WHERE id=3"); err != nil {
+		t.Fatal(err)
+	}
+	for _, byID := range []bool{false, true} {
+		err := readSeriesPolls(t.Context(), s.db, "app", start, end, []int64{2, 3}, byID, func(pollSamples) error {
+			t.Fatal("visited previous poll before validating next timestamp")
+			return nil
+		})
+		if err == nil || !strings.Contains(err.Error(), "parse series sample started_at:") {
+			t.Fatalf("byID=%v err=%v", byID, err)
+		}
+	}
+}
+
+func TestDashboardSeriesSparseMatches(t *testing.T) {
+	s := openTestStore(t)
+	defer s.Close()
+	base := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	end := base.Add(time.Hour)
+	ids := make([]int64, 4096)
+	for i := range ids {
+		ids[i] = int64(i + 1)
+	}
+	dashboardTestPoll(t, s, 4096, base, nil, map[string]float64{"host_disk_used_bytes": 10, "host_disk_total_bytes": 20})
+	if _, err := s.db.Exec("UPDATE polls SET started_at=?", base.Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	polls, err := loadDashboardPolls(t.Context(), s.db, "app", base, end, ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := dashboardSeriesFromPolls(polls, base, end, nil)
+	if len(got.Points) != 1 || cap(got.Points) != 1 || got.FirstPollID != 4096 || got.LatestPoint == nil || got.LatestPoint.PollID != 4096 || got.CurrentHostDisk == nil || got.CurrentHostDisk.UsedBytes != 10 {
+		t.Fatalf("sparse result = %+v", got)
+	}
+	// The legacy Z suffix sorts after the fractional part of the lower bound.
+	for _, input := range [][]pollSamples{nil, polls} {
+		empty := dashboardSeriesFromPolls(input, base.Add(time.Millisecond), end, nil)
+		if empty.Points != nil || empty.LatestPoint != nil || empty.CurrentHostDisk != nil {
+			t.Fatalf("empty result = %+v", empty)
+		}
 	}
 }

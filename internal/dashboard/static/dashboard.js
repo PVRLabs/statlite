@@ -2,7 +2,6 @@
 
 const state = {
   range: "1h",
-  countInterval: "since previous poll",
   target: "",
   charts: {},
   currentRequest: null,
@@ -418,7 +417,6 @@ function nextRefreshDelay(summary, series, now = Date.now()) {
 
 function hasUsableSeries(summary, series) {
   const points = (series && series.points) || [];
-  const capabilities = detectCapabilities(points);
   const latest = (summary && summary.latest) || {};
   const samples = ((latest.result || {}).samples) || [];
   const expectsCounterSeries = samples.some((sample) => sample.kind === "counter" && [
@@ -436,6 +434,7 @@ function hasUsableSeries(summary, series) {
     });
     return detectCapabilities(currentRunPoints).application;
   }
+  const capabilities = detectCapabilities(points);
   return capabilities.application || capabilities.process || capabilities.host;
 }
 
@@ -740,12 +739,12 @@ function renderSeries(series) {
   const bucketInterval = settings?.rawSeries === "true" ? null : bucketIntervals[state.range];
   const pollingInterval = settings?.pollingInterval;
   const configuredInterval = pollingInterval ? " (" + pollingInterval + " configured interval)" : "";
-  state.countInterval = bucketInterval
+  const countInterval = bucketInterval
     ? "(" + bucketInterval + " nominal interval)"
     : "since previous poll" + configuredInterval;
-  setText("requests-tooltip", "HTTP request count " + state.countInterval + ".");
-  setText("errors-tooltip", "HTTP error response counts " + state.countInterval + ".");
-  const labels = points.map((point) => formatTick(point.timestamp));
+  setText("requests-tooltip", "HTTP request count " + countInterval + ".");
+  setText("errors-tooltip", "HTTP error response counts " + countInterval + ".");
+  const labels = formatTicks(points);
   updateChart(state.charts.requests, labels, [points.map((point) => point.requests)]);
   updateChart(state.charts.errors, labels, [
     points.map((point) => point.http_404),
@@ -836,12 +835,14 @@ function updateChart(chart, labels, values) {
   values.forEach((datasetValues, index) => {
     const dataset = chart.data.datasets[index];
     dataset.data = datasetValues;
-    const isolated = datasetValues.map((value, pointIndex) =>
-      Number.isFinite(value) &&
-      !Number.isFinite(datasetValues[pointIndex - 1]) &&
-      !Number.isFinite(datasetValues[pointIndex + 1]) ? 3 : 0
-    );
-    dataset.pointRadius = isolated.some((radius) => radius > 0) ? isolated : 0;
+    let radii;
+    datasetValues.forEach((value, i) => {
+      if (Number.isFinite(value) && !Number.isFinite(datasetValues[i - 1]) && !Number.isFinite(datasetValues[i + 1])) {
+        radii ??= new Array(datasetValues.length).fill(0);
+        radii[i] = 3;
+      }
+    });
+    dataset.pointRadius = radii ?? 0;
   });
   chart.update();
 }
@@ -1087,13 +1088,16 @@ function formatDateTime(value) {
   return date.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-function formatTick(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  if (["7d", "30d", "90d"].includes(state.range)) {
-    return date.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit" });
-  }
-  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function formatTicks(points) {
+  if (!points.length) return [];
+  const options = ["7d", "30d", "90d"].includes(state.range)
+    ? { month: "short", day: "2-digit", hour: "2-digit" }
+    : { hour: "2-digit", minute: "2-digit" };
+  const formatter = new Intl.DateTimeFormat([], options);
+  return points.map((point) => {
+    const date = new Date(point.timestamp);
+    return Number.isNaN(date.getTime()) ? "" : formatter.format(date);
+  });
 }
 
 function formatValue(value, unit) {

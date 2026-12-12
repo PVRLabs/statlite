@@ -37,10 +37,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 type inspectApplicationFunc func(context.Context, string) (*inspect.Result, error)
 type inspectApplicationByTypeFunc func(context.Context, inspect.TargetType, string) (*inspect.Result, error)
 
-func runWithInspector(args []string, stdout, stderr io.Writer, inspectApplication inspectApplicationFunc) int {
-	return runWithInspectors(args, stdout, stderr, inspectApplication, inspect.Inspect)
-}
-
 func runWithInspectors(args []string, stdout, stderr io.Writer, inspectApplication inspectApplicationFunc, inspectByType inspectApplicationByTypeFunc) int {
 	if len(args) > 0 && args[0] == "inspect" {
 		return runInspectWithTyped(args[1:], stdout, stderr, inspectApplication, inspectByType)
@@ -474,14 +470,6 @@ type inspectionTargetPresentation struct {
 	displayName  string
 	targetType   string
 	errorContext string
-}
-
-func renderInspection(result *inspect.Result) (string, error) {
-	target, presentation, err := suggestedInspectionTarget(result, "")
-	if err != nil {
-		return "", err
-	}
-	return renderInspectionWithOptions(result, target, presentation, result.Endpoint, "")
 }
 
 func renderInspectionWithOptions(result *inspect.Result, target suggestedTarget, presentation inspectionTargetPresentation, rawURL, typed string) (string, error) {

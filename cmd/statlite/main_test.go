@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -757,4 +758,16 @@ func TestRunTypedMicronautInspectDispatchesOnlyToRequestedTarget(t *testing.T) {
 	if !strings.Contains(stdout.String(), "Detected: Micronaut Metrics") || !strings.Contains(stdout.String(), "type: micronaut") || !strings.Contains(stdout.String(), "Compatibility: partial") {
 		t.Fatalf("stdout = %q, want typed Micronaut output", stdout.String())
 	}
+}
+
+func runWithInspector(args []string, stdout, stderr io.Writer, inspectApplication inspectApplicationFunc) int {
+	return runWithInspectors(args, stdout, stderr, inspectApplication, inspect.Inspect)
+}
+
+func renderInspection(result *inspect.Result) (string, error) {
+	target, presentation, err := suggestedInspectionTarget(result, "")
+	if err != nil {
+		return "", err
+	}
+	return renderInspectionWithOptions(result, target, presentation, result.Endpoint, "")
 }

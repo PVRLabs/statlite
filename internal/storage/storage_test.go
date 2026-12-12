@@ -1235,7 +1235,7 @@ func tableCounts(t *testing.T, store *Store, tables []string) map[string]int {
 	return counts
 }
 
-func openTestStore(t *testing.T) *Store {
+func openTestStore(t testing.TB) *Store {
 	t.Helper()
 	store, err := Open(context.Background(), filepath.Join(t.TempDir(), "statlite.sqlite"))
 	if err != nil {

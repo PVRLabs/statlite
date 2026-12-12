@@ -323,3 +323,18 @@ func TestPublicMetricsWeightsLatencyByCoveredRequests(t *testing.T) {
 	assertFloatPointer(t, "latency requests", got.Points[0].LatencyRequests, 40)
 	assertFloatPointer(t, "average latency", got.Points[0].AverageLatencySeconds, .25)
 }
+
+func TestPublicMetricsFreshnessWithZeroRequestsAndGauges(t *testing.T) {
+	base := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
+	zero := 0.0
+	gauge := SeriesPoint{Timestamp: base.Add(time.Minute), HostCPUUsage: &zero}
+	if got := GroupPublicMetrics(&Series{Points: []SeriesPoint{gauge}}); got.LatestHTTPObservationAt != nil {
+		t.Fatalf("gauge freshness = %v", got.LatestHTTPObservationAt)
+	}
+	for _, point := range []SeriesPoint{{Timestamp: base, Requests: &zero}, {Timestamp: base, AverageLatencySeconds: &zero}} {
+		got := GroupPublicMetrics(&Series{Points: []SeriesPoint{point, gauge}})
+		if got.LatestHTTPObservationAt == nil || !got.LatestHTTPObservationAt.Equal(base) {
+			t.Fatalf("point=%+v freshness=%v", point, got.LatestHTTPObservationAt)
+		}
+	}
+}

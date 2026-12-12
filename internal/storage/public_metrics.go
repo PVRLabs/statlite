@@ -68,6 +68,7 @@ func GroupPublicMetrics(series *Series) PublicMetricSeries {
 		}
 		out.Points = append(out.Points, public)
 	}
+	var latestHTTP time.Time
 	for _, point := range series.Points {
 		paired4 := point.Requests != nil && point.publicCoverage.paired4xx && point.HTTP4xx != nil
 		paired5 := point.Requests != nil && point.publicCoverage.paired5xx && point.HTTP5xx != nil
@@ -77,9 +78,9 @@ func GroupPublicMetrics(series *Series) PublicMetricSeries {
 		if !usable {
 			continue
 		}
-		if point.Requests != nil || point.AverageLatencySeconds != nil || paired4 || paired5 {
-			timestamp := point.Timestamp.UTC()
-			out.LatestHTTPObservationAt = &timestamp
+		if point.Requests != nil || point.AverageLatencySeconds != nil {
+			latestHTTP = point.Timestamp.UTC()
+			out.LatestHTTPObservationAt = &latestHTTP
 		}
 		slot := point.Timestamp.UTC().Truncate(time.Minute)
 		if acc == nil || !acc.start.Equal(slot) {

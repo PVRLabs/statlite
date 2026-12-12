@@ -135,7 +135,7 @@ ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 	nativeKeys := dashboardCounterKeys(nativePolls)
 	var withinWindow map[string]counterValue
 	if latestStart.After(start) {
-		withinWindow, err = s.previousCounterValuesFrom(ctx, db, targetName, latestStart, nativeKeys, start)
+		withinWindow, err = previousCounterValuesFrom(ctx, db, targetName, latestStart, nativeKeys, start)
 		if err != nil {
 			return nil, err
 		}
@@ -146,7 +146,7 @@ ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 			keys = append(keys, key)
 		}
 	}
-	previous, err := s.previousCounterValuesFrom(ctx, db, targetName, start, keys, time.Time{})
+	previous, err := previousCounterValuesFrom(ctx, db, targetName, start, keys, time.Time{})
 	if err != nil {
 		return nil, err
 	}
@@ -266,6 +266,12 @@ func dashboardCounterKeys(polls []pollSamples) []string {
 
 func dashboardSeriesFromPolls(polls []pollSamples, start, end time.Time, previous map[string]counterValue) *Series {
 	series := &Series{Start: start.UTC(), End: end.UTC()}
+	// Legacy timestamp text can sort inside the window but parse before start.
+	if len(polls) > 0 && !slices.ContainsFunc(polls, func(p pollSamples) bool {
+		return p.timestamp.Before(start)
+	}) {
+		series.Points = make([]SeriesPoint, 0, len(polls))
+	}
 	for _, poll := range polls {
 		series.appendPoll(poll, previous)
 	}

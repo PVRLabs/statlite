@@ -4,22 +4,38 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
-## Unreleased
+## v0.11.0 (Unreleased)
 
 - Recognize Next.js in the dashboard and show labels for custom Metrics v1 producers.
+
+### Performance
+
 - Refresh dashboard history according to the selected range. The 1h and 24h
   charts refresh every 30 seconds, 7d every minute, 30d every two minutes, and
   90d every five minutes. Current status, latest readings, Attention, and
   recent events still refresh every 30 seconds.
-- Accelerate long-range dashboard queries with a covering SQLite index. On a
-  single-vCPU Linux VM with 512 MiB RAM and no swap, median warm 90-day query
-  latency fell from 503 ms to 58 ms (8.7× faster) compared with the optimized
-  reader. CPU time per query fell 88%, and idle service RSS was 12.2 MiB before
+- Automatically upgrade existing databases to schema v4, adding a SQLite
+  index for faster historical dashboard queries. On a single-vCPU Linux VM
+  with 512 MiB RAM and no swap, median warm 90-day query latency fell from
+  503 ms to 58 ms (8.7× faster) compared with the optimized reader. CPU
+  time per query fell 88%, and idle service RSS was 12.2 MiB before
   and 12.3 MiB after. The 90-day charts retained six-hour buckets and matched
   the baseline chart results.
-- Automatically upgrade existing databases to schema v4. Older StatLite
-  binaries reject schema v4. Rolling back requires restoring a
-  [pre-upgrade database backup](docs/storage.md#schema-versioning).
+- Stream long-range dashboard queries that exceed the poll selection limit
+  into chart buckets. This bounds memory use by chart resolution even when
+  the fallback reads every poll in the range.
+- Parse each poll timestamp once when reading multiple metrics from that poll.
+- Reduce bytes allocated per dense dashboard series by about 74% in a
+  benchmark with 4,096 matching polls. HTTP metrics aggregation made about
+  97% fewer allocations for an hour of one-second request samples.
+- Reduce unnecessary chart allocations and repeated scans for available
+  metrics. In Chromium with 90 days of synthetic history, formatting 360 tick
+  labels took 97% less time. Synchronous rendering of all six charts,
+  including tick formatting, took 62% less time.
+
+Results from focused benchmarks vary by dataset and environment. Allocation
+figures measure bytes or allocation counts per operation, not peak memory.
+Chart timings exclude network requests and subsequent browser paint.
 
 ## v0.10.0 (2026-12-09)
 

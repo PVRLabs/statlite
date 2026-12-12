@@ -244,7 +244,7 @@ func TestDashboardSeriesCounterBaselineDemand(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer tx.Rollback()
-			want, err := s.seriesForPolls(t.Context(), tx, "app", start, end, ids, time.Time{})
+			want, err := seriesForPolls(t.Context(), tx, "app", start, end, ids, time.Time{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -340,7 +340,7 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 	}
 	defer tx.Rollback()
 	public := &dashboardBaselineReads{seriesQuerier: tx}
-	series, err := s.seriesForPolls(ctx, public, "app", start, end, publicIDs, time.Time{})
+	series, err := seriesForPolls(ctx, public, "app", start, end, publicIDs, time.Time{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,9 @@ StatLite uses SQLite `PRAGMA user_version` to record the schema version. The
 current schema version is **4**, and `currentSchemaVersion` in Go is the source
 of truth for the version understood by the application.
 
+StatLite automatically migrates supported older database schemas on startup.
+Database downgrades are not supported.
+
 Version 0 identifies databases created before explicit schema versioning.
 StatLite recognizes the known version 1 schema in those databases and migrates
 it directly to version 2. Version 1 databases follow the same migration.
@@ -26,10 +29,6 @@ The version 3 to version 4 migration builds a covering index on
 SQLite builds the index during store startup. Larger history databases need
 additional disk space during the build and for the resulting index. StatLite
 checks for a compatible index when opening schema v4.
-
-Older StatLite binaries reject schema v4. To roll back to a version that
-supports schema v3, restore a pre-upgrade backup. The restored database
-contains history up to the time of that backup.
 
 There is intentionally no general migration framework. The explicit version 1
 to version 2 transition validates the known legacy schema and relationships

@@ -80,7 +80,7 @@ func (s *Store) series(ctx context.Context, targetName string, start, end time.T
 			return nil, err
 		}
 	}
-	series, err := s.seriesForPolls(ctx, tx, targetName, start, end, ids, retentionCutoff)
+	series, err := seriesForPolls(ctx, tx, targetName, start, end, ids, retentionCutoff)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +110,7 @@ var seriesMetricKeys = slices.Concat(seriesCounterKeys, []string{
 
 // A nil ID list reads all polls; an empty non-nil list reads none. Internal
 // callers may use an inclusive single timestamp to read the native latest point.
-func (s *Store) seriesForPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, retentionCutoff time.Time) (*Series, error) {
+func seriesForPolls(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, retentionCutoff time.Time) (*Series, error) {
 	if ids != nil && len(ids) == 0 {
 		return &Series{Start: start.UTC(), End: end.UTC(), Points: []SeriesPoint{}}, nil
 	}
@@ -209,11 +209,11 @@ ORDER BY ` + order
 		if err := rows.Scan(&pollID, &startedAtText, &appRunID, &metricKey, &metricKind, &value, &unit); err != nil {
 			return fmt.Errorf("scan series sample: %w", err)
 		}
-		startedAt, err := parseStoredTime(startedAtText)
-		if err != nil {
-			return fmt.Errorf("parse series sample started_at: %w", err)
-		}
 		if current == nil || current.pollID != pollID {
+			startedAt, err := parseStoredTime(startedAtText)
+			if err != nil {
+				return fmt.Errorf("parse series sample started_at: %w", err)
+			}
 			if current != nil {
 				if err := visit(*current); err != nil {
 					return err
@@ -256,7 +256,7 @@ func (series *Series) finishPoints() {
 	setCurrentHostDisk(series)
 }
 
-func (s *Store) previousCounterValuesFrom(ctx context.Context, db seriesQuerier, targetName string, start time.Time, keys []string, retentionCutoff time.Time) (map[string]counterValue, error) {
+func previousCounterValuesFrom(ctx context.Context, db seriesQuerier, targetName string, start time.Time, keys []string, retentionCutoff time.Time) (map[string]counterValue, error) {
 	previous := make(map[string]counterValue, len(keys))
 	for _, key := range keys {
 		counter, err := previousCounterValue(ctx, db, targetName, start, key, retentionCutoff)

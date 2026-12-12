@@ -698,6 +698,27 @@ test("renderSeries applies capability visibility with a minimal DOM stub", () =>
   }
 });
 
+test("chart ticks follow the selected range and leave invalid timestamps blank", () => {
+  const originalDocument = global.document;
+  const { range, charts } = dashboard.state;
+  global.document = dashboardDocument();
+  dashboard.state.charts = chartStubs();
+  const timestamp = "2026-09-01T12:34:56Z";
+  const date = new Date(timestamp);
+  const short = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const long = date.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit" });
+  try {
+    for (const [range, expected] of Object.entries({ "1h": short, "24h": short, "7d": long, "30d": long, "90d": long })) {
+      dashboard.state.range = range;
+      dashboard.renderSeries({ points: [{ timestamp }, { timestamp: "invalid" }] });
+      assert.deepEqual(dashboard.state.charts.requests.data.labels, [expected, ""]);
+    }
+  } finally {
+    Object.assign(dashboard.state, { range, charts });
+    global.document = originalDocument;
+  }
+});
+
 test("request and error tooltips distinguish configured and nominal intervals", () => {
   const originalDocument = global.document;
   global.document = dashboardDocument();
@@ -1288,7 +1309,6 @@ function resolveCurrent(requests, target) {
 function resetDashboardState() {
   if (dashboard.state.refreshTimer !== null) clearTimeout(dashboard.state.refreshTimer);
   dashboard.state.range = "1h";
-  dashboard.state.countInterval = "since previous poll";
   dashboard.state.target = "";
   dashboard.state.charts = {};
   dashboard.state.currentRequest = null;
