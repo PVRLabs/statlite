@@ -3,6 +3,11 @@
 A Javalin application can expose `GET /statlite/metrics` as
 `statlite-metrics/v1`. StatLite polls that URL with `type: statlite-metrics`.
 
+The [official Javalin tutorial](https://javalin.io/tutorials/javalin-statlite)
+walks through collecting HTTP and JVM metrics and viewing their history in
+StatLite. Its [companion example in the Javalin GitHub organization](https://github.com/javalin/javalin-statlite-example)
+includes the application, adapter, StatLite configuration, and traffic probe.
+
 Use the [runnable example](https://github.com/PVRLabs/experiments/tree/main/statlite/javalin-micrometer)
 to try this recipe. Its `StatLiteMetrics.java` is the same helper shown below.
 The example uses Javalin and `javalin-micrometer` 7.2.3, which brings Micrometer
