@@ -33,6 +33,9 @@ For NestJS, use the [native Express or Fastify recipe](node/nestjs.md).
 | Axum | [Axum](rust/axum.md) | [Rust demo](../../examples/rust-metrics-demo/) |
 | Actix Web | [Actix Web](rust/actix-web.md) | [Rust demo](../../examples/rust-metrics-demo/) |
 
+See the [Java integration guide](java/README.md) for application-owned Metrics
+v1, including the Javalin Micrometer recipe and CoilBase monitoring.
+
 These guides use `type: statlite-metrics`. The stable guide locations are suitable for linking
 from configuration tools. Most examples use the conventional
 `/statlite/metrics` endpoint. Follow the guide for the path and application setup.
@@ -134,7 +137,3 @@ interface that could support a reliable StatLite integration, [open an issue](ht
 or [start a GitHub Discussion](https://github.com/PVRLabs/statlite/discussions/new/choose).
 We are happy to evaluate the contract and work with maintainers and users on a
 focused integration.
-
-Additional Java recipe: [Javalin](java/javalin.md). Application-owned
-`statlite-metrics/v1` integration using Javalin Micrometer, with a runnable
-example in PVRLabs/experiments. This recipe is outside integration CI.

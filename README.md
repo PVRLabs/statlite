@@ -148,7 +148,7 @@ depending on the integration.
   [Next.js](docs/integrate/node/nextjs.md),
   [Vue/Nuxt](docs/integrate/node/vue-nuxt.md),
   [TanStack Start](docs/integrate/node/tanstack-start.md),
-  [Javalin](docs/integrate/java/javalin.md), [Go](docs/integrate/go/),
+  [Java](docs/integrate/java/), [Go](docs/integrate/go/),
   [Rust](docs/integrate/rust/), and other frameworks.
 
 StatLite and its integration helpers send no telemetry to external collection

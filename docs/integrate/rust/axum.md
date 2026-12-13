@@ -2,8 +2,8 @@
 
 For a StatLite-only Axum deployment, start with Metrics v1. It exposes
 essential HTTP signals and application-owned status with fixed-size counters.
-The native Axum Prometheus target is planned. The recipe below uses the
-available `statlite-metrics` target.
+The recipe below uses the `statlite-metrics` target. For Prometheus exporters,
+see the [native Axum target](../../targets/axum.md).
 
 ## Add the helper
 
