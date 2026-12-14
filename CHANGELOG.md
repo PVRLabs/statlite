@@ -4,8 +4,9 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
-## v0.11.0 (Unreleased)
+## v0.11.0 (2026-12-14)
 
+- Add a 90-day dashboard range for viewing long-term trends.
 - Recognize Next.js in the dashboard and show labels for custom Metrics v1 producers.
 
 ### Performance
