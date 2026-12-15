@@ -32,6 +32,10 @@ metrics route are excluded. An interrupted stream keeps the HTTP status already
 sent. Counters and CPU sampling are process-local. Use one worker and one replica
 per target so successive polls read the same counters.
 
+The middleware wraps file responses too. WSGI servers that recognize the
+original `wsgi.file_wrapper` may fall back to ordinary streaming and lose
+zero-copy file transfers.
+
 The example returns `UP` when the application can serve the snapshot. Pass
 `status=...` from a cached readiness check if you want the status to reflect
 application dependencies. Keep the metrics route reachable only by trusted
@@ -71,6 +75,8 @@ curl -s http://127.0.0.1:8080/statlite/metrics
 ```
 
 ## Reading the dashboard
+
+![StatLite dashboard for ProjCTL showing Bottle request counts, HTTP errors, latency, and process CPU and memory](../../images/bottle-dashboard.webp)
 
 Open `http://127.0.0.1:9090` after the next poll. StatLite derives traffic and
 errors from counter changes between polls, and average response time from

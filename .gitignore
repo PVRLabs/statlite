@@ -8,6 +8,7 @@
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+examples/python-bottle-demo/statlite-bottle-demo.sqlite-journal
 config.yaml
 AGENTS.local.md
 
@@ -26,6 +27,8 @@ test/integration/fastify/node_modules/
 test/integration/hono/node_modules/
 test/integration/actix/target/
 examples/python-django-demo/**/__pycache__/
+examples/python-bottle-demo/.venv/
+examples/python-bottle-demo/**/__pycache__/
 test/api-automation-e2e/__pycache__/
 badger-codemap-statlite.html
 test/windows-smoke/__pycache__/

@@ -111,6 +111,22 @@ django)
 	) >"$APP_LOG" 2>&1 &
 	APP_PID=$!
 	;;
+bottle)
+	APP_DIR="$REPO_DIR/examples/python-bottle-demo"
+	CONFIG_TEMPLATE="$APP_DIR/statlite.yaml"
+	CONFIG_APP_PORT=8080
+	APP_PORT=${APP_PORT:-$CONFIG_APP_PORT}
+	[ "$APP_PORT" = "$CONFIG_APP_PORT" ] || fail "Bottle demo listens on port $CONFIG_APP_PORT, got APP_PORT=$APP_PORT"
+	APP_URL="http://127.0.0.1:$APP_PORT"
+	METRICS_URL="$APP_URL/statlite/metrics"
+	TARGET_NAME=python-bottle-demo
+	INTEGRATION_ID=bottle
+	(
+		cd "$APP_DIR"
+		exec "$PYTHON_BIN" app.py
+	) >"$APP_LOG" 2>&1 &
+	APP_PID=$!
+	;;
 net-http)
 	APP_DIR="$REPO_DIR/examples/go-net-http-demo"
 	CONFIG_TEMPLATE="$APP_DIR/statlite.yaml"
@@ -200,7 +216,7 @@ jq -e --arg integration "$INTEGRATION_ID" '
 STATLITE_CONFIG="$WORK_DIR/statlite.yaml"
 sed \
 	-e 's#listen: "127.0.0.1:9090"#listen: "127.0.0.1:19091"#' \
-	-e 's#interval: "10s"#interval: "1h"#' \
+	-e 's#^  interval: .*#  interval: "1h"#' \
 	-e "s#127.0.0.1:$CONFIG_APP_PORT/statlite/metrics#127.0.0.1:$APP_PORT/statlite/metrics#" \
 	-e "s#sqlite_path:.*#sqlite_path: \"$WORK_DIR/statlite.sqlite\"#" \
 	"$CONFIG_TEMPLATE" >"$STATLITE_CONFIG"
@@ -220,6 +236,11 @@ jq -e \
 
 expect_status 200 "$APP_URL/"
 case "$CASE" in
+bottle)
+	expect_status 404 "$APP_URL/missing"
+	expect_status 400 "$APP_URL/bad-request"
+	expect_status 503 "$APP_URL/error"
+	;;
 net-http|gin)
 	expect_status 200 "$APP_URL/implicit"
 	expect_status 404 "$APP_URL/missing"
@@ -260,6 +281,12 @@ jq -e \
 	"$POLL_JSON" >/dev/null || fail "StatLite did not collect the expected normalized metrics"
 
 case "$CASE" in
+bottle)
+	EXPECTED_REQUESTS=4
+	EXPECTED_404=1
+	EXPECTED_4XX=2
+	EXPECTED_5XX=1
+	;;
 net-http)
 	EXPECTED_REQUESTS=5
 	EXPECTED_404=1

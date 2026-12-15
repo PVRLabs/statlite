@@ -1,6 +1,8 @@
 import io
 import json
+import sys
 import unittest
+from wsgiref.handlers import SimpleHandler
 from wsgiref.util import setup_testing_defaults
 
 from bottle import Bottle
@@ -74,6 +76,34 @@ class BottleMetricsTest(unittest.TestCase):
         response.close()
         self.assertEqual(closed, [True])
         self.assertEqual(metrics.snapshot()["metrics"]["requests_total"], 1)
+
+    def test_rejected_status_replacement_retains_status_already_sent(self):
+        metrics = StatLiteMetrics()
+        output = io.BytesIO()
+        errors = io.StringIO()
+        environ = {}
+        setup_testing_defaults(environ)
+        handler = SimpleHandler(io.BytesIO(), output, errors, environ)
+
+        def app(environ, start_response):
+            start_response("404 Not Found", [("Content-Type", "text/plain")])
+            yield b"Missing"
+            try:
+                raise RuntimeError("stream failed")
+            except RuntimeError:
+                exc_info = sys.exc_info()
+                with self.assertRaisesRegex(RuntimeError, "stream failed"):
+                    start_response("500 Internal Server Error", [], exc_info)
+
+        handler.run(metrics.wrap(app))
+
+        self.assertEqual(errors.getvalue(), "")
+        self.assertIn(b"404 Not Found\r\n", output.getvalue())
+        recorded = metrics.snapshot()["metrics"]
+        self.assertEqual(recorded["requests_total"], 1)
+        self.assertEqual(recorded["responses_404_total"], 1)
+        self.assertEqual(recorded["responses_4xx_total"], 1)
+        self.assertEqual(recorded["responses_5xx_total"], 0)
 
     def test_closes_before_iteration(self):
         metrics = StatLiteMetrics()

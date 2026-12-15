@@ -57,6 +57,7 @@ class StatLiteMetrics:
             def record_status(status, headers, exc_info=None):
                 nonlocal status_code
                 write = start_response(status, headers, exc_info)
+                # A rejected replacement must preserve the status already sent.
                 status_code = int(status.split(" ", 1)[0])
                 return write
 
