@@ -955,6 +955,7 @@ const jvmHeap = "JVM heap used";
 const rustRSS = "resident set size (RSS) on Linux";
 
 const metricsV1Recipes = new Map([
+  ["bottle", ["Bottle", "integrate/python/bottle.md", pythonHeap]],
   ["fastapi", ["FastAPI", "integrate/python/fastapi.md", pythonHeap]],
   ["django", ["Django", "integrate/python/django.md", pythonHeap]],
   ["express", ["Express", "integrate/node/express.md", v8Heap]],

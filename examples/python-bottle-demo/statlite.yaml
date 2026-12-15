@@ -1,0 +1,15 @@
+server:
+  listen: "127.0.0.1:9090"
+
+storage:
+  sqlite_path: "./statlite-bottle-demo.sqlite"
+
+polling:
+  # Short interval for local verification.
+  interval: "5s"
+  timeout: "3s"
+
+targets:
+  - name: "python-bottle-demo"
+    type: "statlite-metrics"
+    url: "http://127.0.0.1:8080/statlite/metrics"

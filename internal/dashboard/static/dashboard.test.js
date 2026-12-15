@@ -1478,6 +1478,7 @@ test("selected integration help updates across recipes, native targets, and gene
       ["axum", "Axum", "rust/axum.md", "CPU usage in cores. Memory is resident set size (RSS) on Linux."],
       ["actix-web", "Actix Web", "rust/actix-web.md", "CPU usage in cores. Memory is resident set size (RSS) on Linux."],
       ["express", "Express", "node/express.md", "CPU usage in cores. Memory is V8 heap used."],
+      ["bottle", "Bottle", "python/bottle.md", "CPU usage in cores. Memory is current traced Python allocations."],
       ["nextjs", "Next.js", "node/nextjs.md", "CPU usage in cores. Memory is V8 heap used."],
       ["gin", "Gin", "go/gin.md", "Estimated CPU usage in cores. Memory is currently allocated Go heap."]
     ]) {

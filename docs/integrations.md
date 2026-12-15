@@ -131,6 +131,7 @@ documented setups.
 | --- | --- | --- |
 | FastAPI | [Native](targets/fastapi.md) or [Metrics v1 recipe](integrate/python/fastapi.md) | `fastapi` or `statlite-metrics` |
 | Django | [Native](targets/django.md) or [Metrics v1 recipe](integrate/python/django.md) | `django` or `statlite-metrics` |
+| Bottle | [Metrics v1 recipe](integrate/python/bottle.md) | `statlite-metrics` |
 | Flask | [Native](targets/flask.md) | `flask` |
 
 The native guides cover single-process setups and verified two-worker
