@@ -78,6 +78,16 @@ and shared authentication settings.
 [Deprecations and compatibility](../deprecations.md#actuator_base_url) for its
 temporary compatibility behavior, including legacy embedded credentials.
 
+## Read the dashboard
+
+![StatLite dashboard showing Spring Boot requests, HTTP errors, average latency, JVM heap usage, and process CPU](../images/dashboard.webp)
+
+The example shows one hour of traffic, including a latency spike, and the time
+of the last detected restart.
+
+Spring memory is JVM heap used, not process RSS, container memory, or the
+configured maximum heap size.
+
 ## Examples and references
 
 Run the [Spring Boot demo](../../examples/spring-actuator-demo/) for a standalone
@@ -86,6 +96,3 @@ application, traffic recipe, and restart test. The
 Auth placeholders. See [Supported integrations](../integrations.md#spring-boot)
 for supported Spring versions and [Public integration testing](../integration-testing.md)
 for the shipped fixture checks.
-
-Spring memory is JVM heap used, not process RSS, container memory, or the
-configured maximum heap size.
