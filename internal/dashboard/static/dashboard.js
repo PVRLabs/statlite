@@ -981,16 +981,21 @@ const nativeRuntime = new Map([
   ["express", ["Express", "cores", v8Heap]],
   ["fastify", ["Fastify", "cores", v8Heap]],
   ["hono", ["Hono", "cores", v8Heap]],
+  ["laravel", ["Laravel"]],
   ["caddy", ["Caddy"]],
   ["traefik", ["Traefik"]]
 ]);
+
+function capitalizeIntegrationLabel(label) {
+  return label.replace(/^[a-z]/, first => first.toUpperCase());
+}
 
 function renderIntegrationContext(type, integration) {
   const key = String(type || "").toLowerCase();
   const metricsV1 = key === "statlite-metrics";
   const recipe = metricsV1 ? metricsV1Recipes.get(integration) : undefined;
   const native = nativeRuntime.get(key);
-  let label = native?.[0] || type || "target";
+  let label = native?.[0] || (type ? capitalizeIntegrationLabel(String(type)) : "target");
   let suffix = "";
   let explanation = targetTypeHelp(key);
   let runtime = runtimeHelp();
@@ -1009,7 +1014,7 @@ function renderIntegrationContext(type, integration) {
       runtime = (estimatedCPU ? "Estimated CPU" : "CPU") + " usage in cores. Memory is " + memory + ".";
       guide = path;
     } else if (typeof integration === "string" && integration.length > 0) {
-      label = integration.replace(/^[a-z]/, first => first.toUpperCase());
+      label = capitalizeIntegrationLabel(integration);
       suffix = " · Metrics v1";
       guide = "";
     }
@@ -1047,6 +1052,8 @@ function targetTypeHelp(value) {
     return "Collects Express metrics from its Prometheus exporter.";
   case "flask":
     return "Collects Flask metrics from its Prometheus exporter.";
+  case "laravel":
+    return "Collects Laravel request counts, HTTP errors, and average latency from the Saimaz Prometheus exporter.";
   case "fastapi":
     return "Collects FastAPI metrics from its Prometheus exporter. CPU and restart detection require process metrics.";
   case "quarkus":

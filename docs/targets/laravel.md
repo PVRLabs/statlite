@@ -41,6 +41,13 @@ targets:
     prometheus_namespace: my_app
 ```
 
+## Read the dashboard
+
+![StatLite dashboard showing Laravel request counts, HTTP errors, and average latency](../images/laravel-dashboard.webp)
+
+The example shows a burst of HTTP 404 and 500 responses and a period of
+elevated average latency from a Laravel app served by PHP-FPM.
+
 StatLite reads completed application responses by route, method, and exact
 status. It reports requests, exact 404, grouped 4xx and 5xx, and average
 latency when the paired duration population is consistent. It accepts up to

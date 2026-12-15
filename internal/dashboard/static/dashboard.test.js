@@ -1516,6 +1516,17 @@ test("selected integration help updates across recipes, native targets, and gene
     assert.equal(help.textContent, genericHelp);
     assert.equal(runtime.textContent, dashboard.runtimeHelp());
 
+    const laravel = { name: "laravel-demo", type: "laravel" };
+    dashboard.renderSummary({ targets: [{ metadata: laravel }], selected_target: laravel });
+    assertGuide("Laravel", "targets/laravel.md");
+    assert.match(help.textContent, /Laravel request counts.*Saimaz Prometheus exporter/);
+    assert.equal(runtime.textContent, "Process CPU and memory are unavailable.");
+
+    const custom = { name: "demo", type: "unmapped-target" };
+    dashboard.renderSummary({ targets: [{ metadata: custom }], selected_target: custom });
+    assert.equal(link.textContent, "Unmapped-target");
+    assert.equal(link.attributes.href, undefined);
+
     dashboard.renderSummary({ targets, selected_target: {} });
     assert.equal(link.attributes.href, undefined);
   } finally {
