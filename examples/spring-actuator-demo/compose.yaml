@@ -1,0 +1,28 @@
+services:
+  app:
+    build: .
+    environment:
+      SERVER_ADDRESS: "0.0.0.0"
+
+  statlite:
+    image: ghcr.io/pvrlabs/statlite:latest
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./statlite-compose.yaml:/etc/statlite/statlite.yaml:ro
+      - statlite-data:/data
+
+  traffic:
+    image: curlimages/curl:8.17.0
+    depends_on:
+      - app
+      - statlite
+    environment:
+      BASE_URL: http://app:8080
+    entrypoint: ["/bin/sh", "/demo/wait-and-generate-traffic.sh"]
+    volumes:
+      - ./wait-and-generate-traffic.sh:/demo/wait-and-generate-traffic.sh:ro
+      - ./generate-traffic.sh:/demo/generate-traffic.sh:ro
+
+volumes:
+  statlite-data:

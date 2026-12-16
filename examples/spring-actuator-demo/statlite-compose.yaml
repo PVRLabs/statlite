@@ -1,0 +1,16 @@
+server:
+  listen: "0.0.0.0:9090"
+
+storage:
+  sqlite_path: "/data/statlite.sqlite"
+  retention_days: 7
+
+polling:
+  # Short interval for the demo. Use 30s or longer in production.
+  interval: "10s"
+  timeout: "5s"
+
+targets:
+  - name: "spring-demo"
+    type: "spring"
+    url: "http://app:8080/actuator"

@@ -92,8 +92,11 @@ docker run --rm \
 Open <http://127.0.0.1:9090>. This monitors StatLite itself; history is discarded
 when the container is removed.
 
-See the [Docker guide](docs/docker.md) for monitoring applications, persistent
-storage, and networking.
+[Run the Spring Boot Compose demo](examples/spring-actuator-demo/#run-with-docker-compose)
+or [add StatLite to your application stack](docs/docker.md#deploy-alongside-an-application-with-compose)
+with persistent SQLite storage. For a native Linux service, see
+[systemd deployment](docs/systemd.md). For VPS dashboard access, see
+[Security and Remote Access](docs/security.md).
 
 ## Configure an application
 

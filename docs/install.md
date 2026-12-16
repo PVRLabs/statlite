@@ -22,10 +22,12 @@ verifies its SHA-256 checksum, and installs `statlite` into `~/.local/bin` by
 default. If that directory is not on your `PATH`, add it before running
 `statlite`.
 
-Install a specific release:
+To install a specific release, set `STATLITE_VERSION` to a tag from the
+[releases page](https://github.com/PVRLabs/statlite/releases).
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/PVRLabs/statlite/main/install.sh | STATLITE_VERSION=v0.6.0 sh
+STATLITE_VERSION="vX.Y.Z"
+curl -fsSL https://raw.githubusercontent.com/PVRLabs/statlite/main/install.sh | STATLITE_VERSION="$STATLITE_VERSION" sh
 ```
 
 Install into a custom directory:
@@ -75,8 +77,10 @@ Run the self-monitoring demo:
 docker run --rm -p 127.0.0.1:9090:9090 ghcr.io/pvrlabs/statlite:latest
 ```
 
-Open <http://127.0.0.1:9090>. See [Docker](docker.md) for application
-configuration, persistent storage, and available image tags.
+Open <http://127.0.0.1:9090>. See
+[Docker Compose deployment](docker.md#deploy-alongside-an-application-with-compose)
+for monitoring an application with persistent SQLite storage and
+[Security and Remote Access](security.md) for VPS access.
 
 ## Build From Source
 
@@ -92,10 +96,10 @@ Run with the root self-monitoring config:
 ./statlite
 ```
 
-Release-style local build with an explicit version:
+Build with release-style linker flags and a local version label:
 
 ```bash
-go build -trimpath -ldflags="-s -w -X github.com/pvrlabs/statlite/internal/version.Version=v0.6.0" -o statlite ./cmd/statlite
+go build -trimpath -ldflags="-s -w -X github.com/pvrlabs/statlite/internal/version.Version=dev" -o statlite ./cmd/statlite
 ```
 
 ## Run With Config
@@ -136,9 +140,9 @@ Check the binary version:
 statlite --version
 ```
 
-Published installs should report the current release version. Source builds from
-`main` may report the next development version, for example
-`statlite v0.6.1-dev`, until the next release is prepared.
+Published installs report the installed release version. A source build
+without a linker override reports the version in
+[`internal/version/version.go`](../internal/version/version.go).
 
 ## Release Notes
 

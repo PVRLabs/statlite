@@ -5,6 +5,42 @@ Minimal Spring Boot application for testing StatLite dashboards and collectors w
 See the [Spring target reference](../../docs/targets/spring.md)
 for configuration and collection semantics.
 
+## Run with Docker Compose
+
+The first build downloads container images and Maven dependencies and may
+take several minutes. From this directory, with Docker Engine 28 or newer and
+Docker Compose, run:
+
+```bash
+docker compose up --build -d
+docker compose wait traffic
+docker compose logs traffic
+```
+
+The traffic service waits for StatLite to record a Spring HTTP baseline, runs
+the existing 40-request traffic recipe, and exits. Open
+<http://127.0.0.1:9090>, select `spring-demo`, and allow another polling
+interval for the request and error charts to update. Only StatLite publishes
+a host port, on loopback. It polls `app:8080` over the default Compose
+network.
+
+Once request and error activity appears in the dashboard, recreate only the
+StatLite container:
+
+```bash
+docker compose up -d --no-deps --force-recreate statlite
+```
+
+Reload the dashboard once StatLite starts, select `spring-demo`, and confirm
+that the recorded activity is still visible.
+
+For another batch, run `docker compose run --rm --no-deps traffic`. Stop the
+demo with `docker compose down` to keep the SQLite history. Use
+`docker compose down --volumes` only to delete it.
+
+See [Docker deployment](../../docs/docker.md#deploy-alongside-an-application-with-compose)
+for attaching StatLite to your own application. The native demo follows below.
+
 ## Requirements
 
 - Java 21
@@ -131,7 +167,9 @@ mvn test
 
 ## Security note
 
-- The app binds to `127.0.0.1`.
+- When run natively, the app binds to `127.0.0.1`. With Compose, it binds to
+  `0.0.0.0` inside the container so StatLite can reach it over the Compose
+  network. Its port stays unpublished on the host.
 - Actuator endpoints are intentionally unauthenticated for local testing.
 - This configuration is not intended to be exposed publicly.
 - Production deployments should use authentication and network restrictions.

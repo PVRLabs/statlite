@@ -15,11 +15,13 @@ authenticating reverse proxy for remote access. See
 
 ## Install
 
-This example uses `v0.3.0`. Replace it with the latest release tag, or the
-specific version you need:
+Resolve the latest published release tag, or set `STATLITE_VERSION` to a
+specific tag from the [releases page](https://github.com/PVRLabs/statlite/releases).
 
 ```bash
-STATLITE_VERSION="v0.3.0"
+release_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+  https://github.com/PVRLabs/statlite/releases/latest)"
+STATLITE_VERSION="${release_url##*/}"
 
 curl -fsSL \
   "https://raw.githubusercontent.com/PVRLabs/statlite/${STATLITE_VERSION}/scripts/systemd.sh" \
@@ -105,11 +107,19 @@ an installation implicitly. Reconciliation never changes configuration or data.
 
 ## Upgrade
 
-Upgrades discover existing paths, account, and group from the managed unit:
+Before upgrading, create a consistent SQLite backup of the database at
+`storage.sqlite_path`, for example with the SQLite CLI's `.backup` command.
+Keep the backup outside the live database path. The new binary can migrate
+the database on startup, and the previous binary may require the pre-upgrade
+schema. See [storage schema compatibility](storage.md#schema-versioning).
+
+Upgrades discover existing paths, account, and group from the managed unit.
+To upgrade to a specific release, replace `vX.Y.Z` with the desired release
+tag.
 
 ```bash
 sudo sh statlite-systemd.sh upgrade
-sudo sh statlite-systemd.sh upgrade --version 1.2.3
+sudo sh statlite-systemd.sh upgrade --version vX.Y.Z
 sudo sh statlite-systemd.sh upgrade --no-restart
 ```
 
@@ -120,8 +130,12 @@ are unchanged by default. Use `--reconcile-unit` to intentionally refresh a
 customized managed unit. It reloads systemd and restarts unless `--no-restart`
 is also supplied.
 
-For manual recovery, stop the service, move `<binary-path>.previous` back to
-`<binary-path>`, then start it. Automatic rollback is not performed.
+For manual rollback, stop the service. If the upgrade migrated the database
+to a schema the previous binary cannot open, move the upgraded database and
+any matching `-wal` and `-shm` files aside. Restore the pre-upgrade backup at
+`storage.sqlite_path` with the service user's ownership and permissions.
+The restored database contains history through the backup time. Move
+`<binary-path>.previous` back to `<binary-path>` and start the service.
 
 ## Verify and troubleshoot
 

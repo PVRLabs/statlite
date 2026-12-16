@@ -91,37 +91,18 @@ meaning and units are compatible. Incompatible measurements are omitted.
 
 ### Currently supported targets
 
-StatLite has five supported target types:
-
-* `spring`: Spring Boot Actuator and a fixed set of Micrometer metrics. This
-  is the default target type when `type` is omitted.
-* `statlite-metrics`: the canonical fixed `statlite-metrics/v1` integration
-  for StatLite and external profile producers. See the
-  [producer-facing specification](statlite-metrics-v1.md) for its endpoint
-  contract.
-* `quarkus`: Quarkus Micrometer Prometheus/OpenMetrics metrics at an exact
-  configured exposition endpoint. It normalizes a fixed request, latency,
-  process, heap, and restart vocabulary.
-* `micronaut`: the certified Micronaut Micrometer setup at an exact
-  exposition endpoint, with independent optional management health and visible
-  JDBC aggregate health. It uses the existing normalized concepts.
-
-* `caddy`: Caddy 2.11.4 built-in per-host HTTP duration counters for an explicit
-  named HTTPS site with one direct reverse proxy or direct static file serving.
-  It observes HTTP at Caddy and provides no application health, resource, or
-  lifecycle signals. See the
-  [Caddy target guide](targets/caddy.md) for the exact supported shape.
-
-Spring, Quarkus, Micronaut, and StatLite Metrics are application integrations.
-Caddy observes application HTTP traffic at the perimeter.
-None of these boundaries is an arbitrary metrics API.
+See the [supported integrations](integrations.md#support-matrix) and
+[configuration reference](configuration.md#targets) for the
+available target types and their supported setups. Spring Boot Actuator
+(`spring`) is the default target type. Caddy and Traefik observe HTTP traffic
+at the proxy. Applications can also publish the fixed
+[StatLite Metrics v1 contract](statlite-metrics-v1.md).
 
 ### Framework-first integration model
 
 StatLite's public integration surface follows application runtimes and
 frameworks rather than telemetry standards. Target types represent
-technologies developers recognize and run. Only the target types listed as
-currently supported above are available today. Mentioning another technology
+technologies developers recognize and run. The support matrix lists the available integrations. Mentioning another technology
 does not make it a planned target; a new target requires a separate product
 decision, implementation, and certification.
 
@@ -221,9 +202,11 @@ backend or monitoring host. Other deployment topologies are also valid when
 they better fit the environment. Independent monitoring is appropriate when
 external availability checks are required.
 
-For a collocated deployment, configure application targets (`spring`, `quarkus`,
-`micronaut`, or `statlite-metrics`) for application and process data, and `statlite-self`
-through `/statlite/metrics` to monitor StatLite itself. The self response also
+For a collocated deployment, choose targets from the
+[integration support matrix](integrations.md#support-matrix) for the
+application, process, or proxy signals you need. Configure
+[`statlite-self`](configuration.md#statlite-self-monitoring) through
+`/statlite/metrics` to monitor StatLite itself. The self response also
 provides CPU and memory for the host or execution environment visible to
 StatLite, plus capacity for the filesystem containing its SQLite database, so
 one target presents StatLite's application, process, and host resources.

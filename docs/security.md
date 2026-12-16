@@ -95,9 +95,65 @@ Open your `https://` URL and sign in. Caddy obtains and renews a certificate
 and redirects HTTP to HTTPS. Always use HTTPS when sending Basic Auth
 credentials. See the [Caddy Basic Auth reference](https://caddyserver.com/docs/caddyfile/directives/basic_auth).
 
-### Protect the whole listener
+## HTTPS and Basic Auth with Nginx
 
-The example applies authentication to every proxied path, covering the
+Run Nginx on the VPS host. Keep the native StatLite listener on
+`127.0.0.1:9090` or use the same loopback address for the
+[Docker port publication](#docker-deployments). Point your domain at the
+proxy, provision a trusted TLS certificate and key for it, and allow
+inbound TCP 443 to Nginx. Keep port 9090 private.
+
+Create a dedicated password file with `htpasswd` (provided by
+`apache2-utils` on Debian and Ubuntu). The command prompts for a password.
+Make the file readable by the Nginx worker group (`www-data` on Debian and
+Ubuntu). Omit `-c` when adding users to an existing file.
+
+```sh
+sudo htpasswd -cB /etc/nginx/statlite.htpasswd operator
+sudo chown root:www-data /etc/nginx/statlite.htpasswd
+sudo chmod 0640 /etc/nginx/statlite.htpasswd
+```
+
+Add this server block to your Nginx configuration. Replace the example
+domain and certificate paths with your own. Include the full certificate chain.
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name statlite.example.com;
+
+    ssl_certificate     /path/to/fullchain.pem;
+    ssl_certificate_key /path/to/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    auth_basic "StatLite";
+    auth_basic_user_file /etc/nginx/statlite.htpasswd;
+
+    location / {
+        proxy_pass http://127.0.0.1:9090;
+        proxy_set_header Host $host;
+        proxy_set_header Authorization "";
+    }
+}
+```
+
+Validate and reload an installed Nginx systemd service:
+
+```sh
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Browse to your HTTPS URL. Use HTTPS for every authenticated request.
+See the Nginx [HTTPS](https://nginx.org/en/docs/http/configuring_https_servers.html)
+and [Basic Auth](https://nginx.org/en/docs/http/ngx_http_auth_basic_module.html)
+references.
+
+<a name="protect-the-whole-listener"></a>
+
+## Verify proxy access
+
+Both proxy recipes apply authentication to every proxied path, covering the
 dashboard, assets, `/api/*` (including `/api/v1/*`), `/statlite/metrics`, and
 `/healthz`. Protecting only the dashboard HTML leaves operational data exposed.
 API clients must use the same VPN, tunnel, or proxy authentication as browsers.
@@ -105,8 +161,16 @@ Local self-monitoring can continue to use the private loopback listener.
 
 Do not expose a second listener or published port that bypasses the proxy.
 From an external client, verify that requests without credentials to both `/`
-and `/api/v1/status` return `401`, that valid credentials allow access, and
-that direct connections to port 9090 are unavailable.
+and `/api/v1/status?target=app` return `401`, that valid credentials allow
+access, and that direct connections to port 9090 are unavailable. Substitute
+your configured target name. Curl prompts for the password when given a
+username alone:
+
+```sh
+curl -sS -o /dev/null -w '%{http_code}\n' https://statlite.example.com/
+curl -sS -o /dev/null -w '%{http_code}\n' 'https://statlite.example.com/api/v1/status?target=app'
+curl -fsS --user operator 'https://statlite.example.com/api/v1/status?target=app'
+```
 
 ## Docker deployments
 
@@ -125,15 +189,18 @@ internal address or a host firewall assumption as the access boundary.
 On Linux, Docker-published ports can bypass UFW-style host firewall rules
 because traffic is diverted before UFW's filtering, as explained in
 [Docker's firewall documentation](https://docs.docker.com/engine/network/packet-filtering-firewalls/#docker-and-ufw).
-Check Docker's port publishing and the actual reachable interfaces.
+Use Docker Engine 28 or newer: older releases can expose loopback-published
+ports to hosts on the same network segment. Check Docker's
+[port publishing behavior](https://docs.docker.com/engine/network/port-publishing/)
+and verify reachability from another machine.
 
-A Caddy process running on the host can proxy to the loopback-published port
-using the configuration above. If Caddy runs in a separate container,
-`127.0.0.1` refers to that Caddy container. Connect both containers through a
-dedicated Docker network, proxy to StatLite's service name on port 9090, and
-omit StatLite's host port publication. Other containers on that network can
-reach StatLite directly, so limit network membership to trusted services.
-Publish only the proxy's required ports for remote access.
+Host-side Caddy and Nginx can proxy to the loopback-published port using
+the configurations above. If Caddy or Nginx runs in a container,
+`127.0.0.1` refers to the proxy container itself. Connect the proxy and
+StatLite to the same trusted Docker network. Configure the proxy to connect
+to StatLite by its service name on internal port 9090. In this setup, omit
+StatLite's host port publication and publish only the proxy ports required
+for remote access.
 
 See [Docker](docker.md) for configuration mounts and persistent storage.
 
