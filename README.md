@@ -127,6 +127,17 @@ SSH login and keep the dashboard port private. See
 For proxy-level HTTP monitoring, select one [Caddy host](docs/targets/caddy.md)
 or one [Traefik service](docs/targets/traefik.md).
 
+## Alerts and automation
+
+Use scheduled API checks to get notified when collection fails, an application
+reports unhealthy, the HTTP 5xx rate exceeds a threshold, host memory or disk
+usage is high, or process CPU usage stays high.
+
+Run the [API automation examples](examples/api-automation/) with cron or a
+systemd timer and connect them to your preferred notification service. The
+[Telegram recipe](examples/api-automation/telegram.md) is a complete example
+for health and collection alerts, with recovery messages.
+
 ## Supported metric sources
 
 StatLite collects application health, traffic, latency, CPU, and memory metrics,
