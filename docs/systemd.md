@@ -15,13 +15,16 @@ authenticating reverse proxy for remote access. See
 
 ## Install
 
-Resolve the latest published release tag, or set `STATLITE_VERSION` to a
-specific tag from the [releases page](https://github.com/PVRLabs/statlite/releases).
+To pin a release, set `STATLITE_VERSION` to a tag from the
+[releases page](https://github.com/PVRLabs/statlite/releases) before running
+these commands. If the variable is unset or empty, they use the latest release.
 
 ```bash
-release_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' \
-  https://github.com/PVRLabs/statlite/releases/latest)"
-STATLITE_VERSION="${release_url##*/}"
+if [ -z "${STATLITE_VERSION:-}" ]; then
+  release_url="$(curl -fsSL -o /dev/null -w '%{url_effective}' \
+    https://github.com/PVRLabs/statlite/releases/latest)"
+  STATLITE_VERSION="${release_url##*/}"
+fi
 
 curl -fsSL \
   "https://raw.githubusercontent.com/PVRLabs/statlite/${STATLITE_VERSION}/scripts/systemd.sh" \
