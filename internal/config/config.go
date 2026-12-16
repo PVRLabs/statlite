@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/pvrlabs/statlite/internal/urlshape"
 	"gopkg.in/yaml.v3"
@@ -69,6 +70,7 @@ type TargetConfig struct {
 	ActuatorBaseURL     string      `yaml:"actuator_base_url"`
 	URL                 string      `yaml:"url"`
 	Host                string      `yaml:"host,omitempty"`
+	Server              string      `yaml:"server,omitempty"`
 	PrometheusNamespace string      `yaml:"prometheus_namespace,omitempty"`
 	DjangoMetricsMode   string      `yaml:"django_metrics_mode,omitempty"`
 	Service             string      `yaml:"service,omitempty"`
@@ -78,6 +80,7 @@ type TargetConfig struct {
 	Auth                *AuthConfig `yaml:"auth,omitempty"`
 
 	hostSet                bool
+	serverSet              bool
 	prometheusNamespaceSet bool
 	djangoMetricsModeSet   bool
 	serviceSet             bool
@@ -222,6 +225,8 @@ func (t *TargetConfig) UnmarshalYAML(value *yaml.Node) error {
 			t.collectHostSet = true
 		case "host":
 			t.hostSet = true
+		case "server":
+			t.serverSet = true
 		case "prometheus_namespace":
 			t.prometheusNamespaceSet = true
 		case "django_metrics_mode":
@@ -275,7 +280,7 @@ func (c *Config) validateTargets() error {
 	if len(c.Targets) == 0 {
 		return fmt.Errorf("at least one target is required")
 	}
-	seenCaddySelections := make(map[string]string)
+	seenCaddySelections := make(map[string]map[string]string)
 	seenPHPSelections := make(map[[2]string]string)
 	seenTraefikSelections := make(map[string]string)
 	seenTargetNames := make(map[string]int, len(c.Targets))
@@ -298,6 +303,9 @@ func (c *Config) validateTargets() error {
 		}
 		if targetType != TargetTypeCaddy && (target.Host != "" || target.hostSet) {
 			return targetError(target, "host", "is supported only for type caddy")
+		}
+		if targetType != TargetTypeCaddy && (target.Server != "" || target.serverSet) {
+			return targetError(target, "server", "is supported only for type caddy")
 		}
 		if targetType != TargetTypeTraefik && (target.Service != "" || target.serviceSet) {
 			return targetError(target, "service", "is supported only for type traefik")
@@ -331,10 +339,23 @@ func (c *Config) validateTargets() error {
 				return err
 			}
 			selection := selectedEndpointKey(target.URL, target.Host)
-			if previous, ok := seenCaddySelections[selection]; ok {
-				return targetError(target, "host", fmt.Sprintf("duplicates Caddy endpoint and host selection of target %q", previous))
+			servers := seenCaddySelections[selection]
+			if previous, ok := servers[target.Server]; ok {
+				return targetError(target, "host", fmt.Sprintf("duplicates Caddy endpoint, host, and server selection of target %q", previous))
 			}
-			seenCaddySelections[selection] = target.Name
+			if previous, ok := servers[""]; ok {
+				return targetError(target, "server", fmt.Sprintf("overlaps host-only Caddy target %q", previous))
+			}
+			if target.Server == "" {
+				for _, previous := range servers {
+					return targetError(target, "host", fmt.Sprintf("overlaps Caddy target %q with an explicit server", previous))
+				}
+			}
+			if servers == nil {
+				servers = make(map[string]string)
+				seenCaddySelections[selection] = servers
+			}
+			servers[target.Server] = target.Name
 		case TargetTypeSpring:
 			if err := validateSpringTarget(target); err != nil {
 				return err
@@ -611,6 +632,12 @@ func validateCaddyTarget(target *TargetConfig) error {
 	}
 	if target.MetricsSource != "" || target.metricsSourceSet {
 		return targetError(target, "metrics_source", "is supported only for type spring")
+	}
+	if target.serverSet && target.Server == "" {
+		return targetError(target, "server", "must be a nonempty exact server label")
+	}
+	if strings.TrimSpace(target.Server) != target.Server || strings.ContainsFunc(target.Server, unicode.IsControl) {
+		return targetError(target, "server", "must not contain leading or trailing whitespace or control characters")
 	}
 	// An exact ordinary DNS hostname, optionally with its literal Host port.
 	// Preserve case and spelling because selection matches the exported label.

@@ -110,7 +110,7 @@ func newCollector(target config.TargetConfig, timeout time.Duration) (monitor.Co
 		if err != nil {
 			return nil, fmt.Errorf("caddy metrics client: %w", err)
 		}
-		return collector.NewCaddyCollector(target.Name, target.URL, target.Host, client), nil
+		return collector.NewCaddyCollector(target.Name, target.URL, target.Host, target.Server, client), nil
 	case config.TargetTypeQuarkus:
 		return newQuarkusCollector(target, timeout)
 	default:

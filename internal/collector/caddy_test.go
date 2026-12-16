@@ -26,7 +26,7 @@ func caddyTestCollector(t *testing.T, body *string, limits prometheus.Limits) *C
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewCaddyCollector("app", "http://localhost/metrics", "alpha.test", client)
+	return NewCaddyCollector("app", "http://localhost/metrics", "alpha.test", "", client)
 }
 func caddyPair(code, count, sum string) string {
 	labels := fmt.Sprintf(`{host="alpha.test",handler="subroute",server="srv1",method="GET",code=%q}`, code)
@@ -110,7 +110,7 @@ func TestCaddyRejectedPopulationsClearBaseline(t *testing.T) {
 			if name == "initial idle" && !strings.Contains(err.Error(), "HTTP metrics not yet observed") {
 				t.Fatal(err)
 			}
-			if name == "ambiguous" && !strings.Contains(err.Error(), "ambiguous") {
+			if name == "ambiguous" && !strings.Contains(err.Error(), `host "alpha.test" matches subroute servers "srv1" and "srv2"; set server`) {
 				t.Fatal(err)
 			}
 			body = good
@@ -252,4 +252,47 @@ func TestCaddyInterruptedResponseDiscardsValidPrefix(t *testing.T) {
 	if err != nil || !r.CounterContinuityBreak {
 		t.Fatalf("recovery: %+v %v", r, err)
 	}
+}
+
+func TestCaddyServerSelection(t *testing.T) {
+	selected := caddyPair("200", "10", "1")
+	other := strings.ReplaceAll(caddyPair("500", "99", "9"), "srv1", "Srv1")
+	body := other + selected
+	c := caddyTestCollector(t, &body, prometheus.DefaultLimits)
+	c.serverSelector = "srv1"
+
+	assertPoll := func(count float64, continuityBreak bool) {
+		t.Helper()
+		r, err := c.Collect(context.Background())
+		if err != nil || len(r.Samples) != 5 || r.Samples[0].Value != count ||
+			r.Samples[3].Value != 0 || r.CounterContinuityBreak != continuityBreak {
+			t.Fatalf("selected poll: %+v err=%v", r, err)
+		}
+	}
+	assertPoll(10, true)
+
+	reset := strings.ReplaceAll(caddyPair("500", "1", "0.1"), "srv1", "Srv1")
+	body = reset + caddyPair("200", "11", "1.1")
+	assertPoll(11, false)
+
+	// Even an incomplete, invalid tuple for a known other server is irrelevant.
+	invalidOther := strings.ReplaceAll(caddyPair("999", "NaN", "1"), "srv1", "other")
+	body = strings.SplitAfterN(invalidOther, "\n", 2)[0] + caddyPair("200", "12", "1.2")
+	assertPoll(12, false)
+
+	for _, tc := range []struct{ body, event, diagnostic string }{
+		{other, "caddy_http_not_observed", `host "alpha.test" and server "srv1"`},
+		{strings.ReplaceAll(selected, `server="srv1",`, ""), "metrics_fetch_failed", "requires nonempty server label"},
+		{strings.ReplaceAll(selected, `server="srv1"`, `server=""`), "metrics_fetch_failed", "requires nonempty server label"},
+		{strings.SplitAfterN(selected, "\n", 2)[0] + other, "caddy_population_invalid", "count and duration label tuples do not match"},
+	} {
+		body = tc.body
+		r, err := c.Collect(context.Background())
+		if err == nil || !strings.Contains(err.Error(), tc.diagnostic) ||
+			len(r.Samples) != 0 || len(r.Events) != 1 || r.Events[0].Type != tc.event {
+			t.Fatalf("want %s (%s): %+v err=%v", tc.event, tc.diagnostic, r, err)
+		}
+	}
+	body = selected + other
+	assertPoll(10, true)
 }

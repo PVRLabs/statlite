@@ -1,17 +1,12 @@
 # Caddy HTTP monitoring
 
-Monitor one application's HTTP traffic through Caddy with `type: caddy`, an
-exact metrics `url`, and an exact `host`. No application instrumentation is
-required, and the backend language does not matter. Support is limited to the
-built-in metrics of **Caddy 2.11.4**, with `per_host` and an explicit named
-HTTPS site. Verified site configurations include a direct `reverse_proxy`,
-a direct static site with `root` and `file_server`, and the PHP setups below.
+StatLite uses Caddy’s built-in per-host metrics to show requests, HTTP errors,
+and average response time. A Caddy target monitors one hostname on one Caddy
+server. No application instrumentation is required, and the backend language
+does not matter. Use a named site served by a direct reverse proxy, a static
+file server, or one of the PHP setups below.
 
-For static Vue/Vite or generated Nuxt output, serve the files directly and
-keep the same per-host metrics and target configuration. See the
-[Vue/Nuxt static hosting guide](../integrate/node/vue-nuxt.md#monitor-a-static-vue-or-nuxt-site).
-
-## Same VPS
+## Quick start on the same VPS
 
 Caddy allows one global options block. If your Caddyfile already has one, add
 `metrics { per_host }` inside it. A new file can start with:
@@ -38,11 +33,7 @@ only when the emitted label is exactly that value:
 curl -fsS http://127.0.0.1:2019/metrics | grep caddy_http_request_duration_seconds_count
 ```
 
-`host` matches that label exactly, including case and any literal port. A
-nonstandard port in the request's Host header changes the label. Do not put a
-scheme or path in `host`.
-
-Add the copied value to your [StatLite configuration](../configuration.md):
+Use that label in your [StatLite configuration](../configuration.md):
 
 ```yaml
 targets:
@@ -52,19 +43,92 @@ targets:
     host: app.example.com
 ```
 
-Keep production polling at 30 seconds or longer. Until a request has been
-observed, the dashboard shows a failed collection and Recent events lists
-`caddy_http_not_observed`, which is not zero traffic. Wait for two usable polls.
-The first establishes a baseline; later traffic produces request deltas. Idle
-intervals after a baseline show zero requests and unavailable average latency.
+Keep production polling at 30 seconds or longer. Collection reports
+`caddy_http_not_observed` until Caddy exposes metrics for matching HTTP
+traffic. Missing metrics leave the request count unknown. Send traffic to the
+site and wait for two successful polls. The first establishes a baseline.
+Later polls show traffic between consecutive successful polls.
 
-Configure one target per host. Different hosts may share the same metrics
-endpoint, with independent polls; duplicate endpoint/host selections are
-rejected. Endpoint aliases are not discovered. Existing optional Basic Auth
-applies to the metrics request.
-Caddy targets do not accept health, Spring source, or host-resource fields.
-Configure these targets manually; Caddy discovery, typed inspection, and config
-writers are not supported.
+## Target configuration
+
+Caddy targets require manual configuration under `targets`. They do not
+support `statlite inspect` or accept application health, Spring-specific,
+or host-resource options. Optional fields are commented out in this example.
+
+```yaml
+targets:
+  - name: app-via-caddy
+    type: caddy
+    url: http://127.0.0.1:2019/metrics
+    host: app.example.com
+    # server: website
+    # auth:
+    #   type: basic
+    #   username: statlite
+    #   password: "replace-with-your-password"
+```
+
+| Field | Required | Purpose |
+| --- | --- | --- |
+| `name` | Yes | Unique target name shown in StatLite. |
+| `type` | Yes | Set to `caddy`. |
+| `url` | Yes | Exact HTTP or HTTPS metrics endpoint. Keep credentials out of the URL. |
+| `host` | Yes | Match the emitted `host` label exactly. It is normally lowercase. Include any port Caddy emits. Port handling varies by Caddy version. |
+| `server` | No | Exact, case-sensitive `server` label. Use it when several servers emit the same host label. Provide a nonempty value without leading or trailing whitespace or control characters. |
+| `auth` | No | Basic Auth credentials for the metrics endpoint. Use HTTPS if credentials cross a network. |
+| `auth.type` | With `auth` | Set to `basic`. |
+| `auth.username` | With `auth` | Basic Auth username, without a colon. |
+| `auth.password` | With `auth` | Basic Auth password. |
+
+If several targets share an endpoint and host, each must set a different
+`server`; a host-only target cannot share that endpoint and host with another
+target.
+Endpoint aliases are not discovered.
+
+## Monitoring the same hostname on multiple ports
+
+Available since: v0.11.1-dev
+
+Older StatLite builds may silently ignore `server` and use host-only selection.
+
+If Caddy exposes the same `host` label on multiple HTTP servers, set `server`
+to select one. Name the servers explicitly in the global Caddyfile options so
+the labels stay stable when the configuration changes. Automatically generated
+names such as `srv0` can change.
+
+```caddyfile
+{
+    metrics {
+        per_host
+    }
+
+    servers :443 {
+        name website
+    }
+
+    servers :8448 {
+        name federation
+    }
+}
+```
+
+Generate traffic on each listener and copy the exact, case-sensitive `host`
+and `server` labels from Caddy’s metrics endpoint. Listener addresses alone
+cannot tell you which labels Caddy emits.
+
+```yaml
+targets:
+  - name: website
+    type: caddy
+    url: http://127.0.0.1:2019/metrics
+    host: mywebsite.com
+    server: website
+```
+
+To monitor the second listener as well, add a target with a different
+`name` and set its `server` to `federation`. Copy that listener’s emitted
+`host` label into the new target, including any port. The label can vary
+with the Caddy version and the request’s `Host` header.
 
 ## PHP-FPM and FrankenPHP classic
 
@@ -72,8 +136,8 @@ The same `caddy` target can monitor a named PHP site without a PHP metrics
 exporter. Enable the global `metrics { per_host }` option from the same-VPS
 example and use one of these site blocks.
 
-For **Caddy 2.11.4 and PHP-FPM 8.4.28**, configure Caddy to reach the socket of
-the serving FPM pool. The verified fixture used two workers under one master:
+For PHP-FPM, configure Caddy to reach the serving pool’s socket. This setup
+was tested with Caddy 2.11.4 and PHP-FPM 8.4.28.
 
 ```caddyfile
 app.test {
@@ -83,8 +147,8 @@ app.test {
 }
 ```
 
-For **FrankenPHP 1.12.7 classic mode**, start FrankenPHP with the following
-site block. The verified build embeds Caddy 2.11.4 and PHP 8.4.26:
+For FrankenPHP in classic mode, use this site block. The tested FrankenPHP
+1.12.7 build embeds Caddy 2.11.4 and PHP 8.4.26.
 
 ```caddyfile
 app.test {
@@ -98,35 +162,15 @@ Use the actual document root and, for PHP-FPM, the socket path accessible to
 Caddy. For local HTTPS testing, resolve `app.test` to the Caddy host and trust
 its internal CA in the test client. With a public hostname and normal Caddy
 HTTPS setup, use that hostname instead of `app.test` and omit `tls internal`.
-FrankenPHP worker mode and other embedded Caddy versions were outside the
-verified scope.
+FrankenPHP compatibility was verified for this classic-mode build. Worker
+mode and builds with other embedded Caddy versions are outside the tested
+configuration.
 
-Send a request to the site, then query the private loopback admin endpoint at
-`http://127.0.0.1:2019/metrics`. Copy the exact emitted `host` label
-from `caddy_http_request_duration_seconds_count`. With the fixture label,
-the StatLite target is:
-
-```yaml
-targets:
-  - name: php-site
-    type: caddy
-    url: http://127.0.0.1:2019/metrics
-    host: app.test
-```
-
-Keep the writable admin listener private. If StatLite cannot reach Caddy on
-loopback, use a dedicated read-only listener on a private network as shown
-below. Generate application traffic after the first usable poll, then check
-the next poll for request, error, and latency deltas.
-
-The selected host includes both PHP responses and responses generated by
-Caddy. Both fixtures counted a Caddy-generated 404. In the PHP-FPM fixture,
-an unavailable FastCGI backend produced a Caddy-generated 502 and increased
-the 5xx count while metrics collection remained UP. The charts combine these
-responses with PHP responses from the same host. Latency measures the elapsed
-time observed by Caddy, including the FastCGI exchange or embedded PHP handler.
-For application-level HTTP metrics, see the native [Laravel](laravel.md) and
-[Symfony](symfony.md) targets.
+Follow the quick start to find the emitted host label and configure the target.
+Caddy’s charts include PHP responses and errors generated by Caddy, such as a
+502 when PHP-FPM is unreachable. Latency includes the time Caddy spends
+waiting on FastCGI or the embedded PHP handler. For application-level HTTP
+metrics, use the [Laravel](laravel.md) or [Symfony](symfony.md) target.
 
 ## Private Docker network
 
@@ -158,68 +202,80 @@ normal HTTP/HTTPS ports as usual. The metrics listener adds no exporter or
 service. Both its scrapes and admin metrics traffic are excluded from application
 request charts, as are automatic HTTP-to-HTTPS redirects.
 
+## Static Vue and Nuxt sites
+
+Serve Vue/Vite or generated Nuxt output directly with Caddy’s `root` and
+`file_server` directives, then use the same per-host metrics and target
+configuration. See the [Vue/Nuxt static hosting guide](../integrate/node/vue-nuxt.md#monitor-a-static-vue-or-nuxt-site).
+
 ## Reading the dashboard
 
-**UP means StatLite can collect Caddy metrics. It does not guarantee that the
-upstream application is healthy.** A collected Caddy-generated 502 can coexist
-with UP. DOWN indicates unavailable collection. Application health, dependency
-health, Started, application restarts, and application/host resources are
-unavailable from this integration.
+![StatLite dashboard showing Caddy request counts, HTTP errors, and average response time](../images/caddy-dashboard.webp)
 
-The existing request, error, and average response time charts show HTTP effects
-observed at Caddy. Response time includes work observed at the proxy; it is not
-isolated application execution time. A 500 burst raises 5xx counts; slow
-successful responses raise average latency without requiring errors; a volume
-change alters request counts. Use application logs, traces, and runtime tools
-to find the cause. HTTP 200 business/payload failures, internal exceptions,
-background jobs, and traffic bypassing Caddy are outside this contract. StatLite
-does not inspect response bodies.
+**UP means StatLite can scrape Caddy’s metrics.** A failing backend can still
+produce a Caddy-generated 502 while the target stays UP. DOWN indicates
+unavailable collection. The target provides no application or dependency
+health, start time, restart, or resource metrics.
 
-Only these existing cumulative counters are stored:
+The charts reflect traffic and latency as observed at Caddy, including time
+spent proxying requests. Background jobs and traffic that bypasses Caddy are
+outside the scope of the charts. StatLite uses HTTP status codes and does not
+inspect response bodies, so application errors returned with HTTP 200 appear
+as successful responses.
 
-| Caddy duration family observation | Normalized counter |
+## Metric mappings
+
+StatLite reads the `caddy_http_request_duration_seconds` family for the
+selected host and server with `handler="subroute"`. It pairs count and sum
+samples by their full label set before totaling them.
+
+| Caddy sample | StatLite counter |
 | --- | --- |
-| `_count`, selected host and `handler="subroute"` | `http_requests_total` |
-| Same counts with code 404 | `http_404_total` |
-| Same counts with codes 400–499 (including 404) | `http_4xx_total` |
-| Same counts with codes 500–599 (including 502) | `http_5xx_total` |
-| Paired `_sum`, in seconds | `http_request_time_total_seconds` |
+| `_count` across all selected statuses | `http_requests_total` |
+| `_count` for 404 | `http_404_total` |
+| `_count` for 400–499, including 404 | `http_4xx_total` |
+| `_count` for 500–599, including proxy-generated 502s | `http_5xx_total` |
+| Paired `_sum` in seconds | `http_request_time_total_seconds` |
 
-Count and sum must match by full label tuple before aggregation, with exactly
-one matching server. Average response time is duration delta / request delta,
-displayed in milliseconds. No histogram buckets or alternative request family
-are collected. See [metric semantics](../metrics.md).
+Average response time is the increase in total request duration divided by
+the increase in request count, displayed in milliseconds. StatLite collects
+these counters without histogram buckets or other request families. Charts
+offer no percentiles or breakdowns by route, method, or individual status
+code. Long-range chart sampling can hide brief bursts. See [metric semantics](../metrics.md).
 
-## Diagnostics and limits
+## Counter continuity
 
-- `caddy_http_not_observed`: “HTTP metrics not yet observed.” Generate traffic
-  and check the exact host and metrics configuration, including `per_host`.
-  Missing metrics are neither zero traffic nor proof of a dead application.
-- `metrics_fetch_failed`: transport, parser, or selected-series validation
-  failed. Check endpoint access and the event's details, including ambiguous
-  servers, invalid labels/values, duplicate tuples, or bounds.
-- `caddy_population_invalid`: count/sum pairs or aggregate totals are unusable.
-  The entire selected HTTP population is unavailable; there is no fallback
-  handler or cross-server aggregation.
+Caddy reports cumulative counters. The first usable poll establishes a
+baseline. StatLite starts a fresh baseline when a counter decreases, a
+previously seen label tuple disappears, the observed server changes, or
+collection recovers after a scrape or storage failure. A gap across a
+baseline change contributes no traffic delta and does not count as an
+application restart. New complete method/status pairs can join an existing
+baseline. A reset that catches up to the previous values between polls can
+go undetected.
 
-At most 256 complete selected tuples are retained. Wildcard/on-demand TLS,
-catch-all sites, path-separated apps, and mixed static/API routing are outside
-the supported shape. Identical-label traffic cannot be separated.
+Once a baseline is established, a successful poll with unchanged counters
+shows zero requests and unavailable average latency.
 
-Raw cumulative counters remain authoritative. First observation, observable
-counter decreases, disappearing tuples, server changes, and recovery after
-failed collection or persistence establish a fresh anonymous baseline. Gaps
-across these boundaries contribute no delta and never claim an application
-restart. New complete method/status tuples can join without a break. A reset
-that regrows past previous values entirely between polls can be invisible.
+## Diagnostics and collection limits
 
-These are operational histories, not accounting-grade totals or complete reload
-detection. Long-range chart sampling can hide short bursts; averages hide tails
-and route mixes. There are no percentiles or per-route/method/code charts.
+- `caddy_http_not_observed` means the scrape has no matching traffic
+  metrics. Generate traffic and verify `per_host` and the exact `host` and
+  `server` labels. The event includes the configured server when present.
+- `metrics_fetch_failed` covers endpoint access, scrape parsing, and invalid
+  samples, including missing labels, invalid values, duplicate tuples, or
+  exceeding the tuple cap. If the event names conflicting servers, set
+  `server` as shown in the [multi-server recipe](#monitoring-the-same-hostname-on-multiple-ports).
+- `caddy_population_invalid` means count/sum pairs are incomplete or their
+  aggregate totals are invalid. The selected population is unavailable for
+  that poll.
+
+Each target accepts up to 256 distinct selected label tuples and collects from
+one server. It cannot distinguish traffic with identical labels or aggregate
+across servers. Use a named site with direct routing. Wildcard or on-demand
+TLS, catch-all sites, path-separated applications, and mixed static/API
+routing are outside the supported configuration.
 
 ## Tested versions
 
-The bounded contract uses Caddy **2.11.4**. Local HTTPS acceptance uses a
-client-trusted fixture certificate; public automatic certificate issuance was
-not exercised. This does not claim arbitrary Caddy 2.x compatibility, a full
-Compose distribution, or a Coolify adapter.
+Caddy **2.11.4** and **2.11.9** (manual smoke test for 2.11.9).

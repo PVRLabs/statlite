@@ -14,15 +14,15 @@ import (
 const CaddyMetricsSource = "caddy"
 const caddyMaxTuples = 256
 
-// CaddyCollector owns bounded, in-memory continuity state for one exact host.
+// CaddyCollector owns bounded, in-memory continuity state for one host and optional server.
 // Source labels never leave the adapter. Calls are serialized through the scrape
 // so that a failed observation cannot race a successful baseline replacement.
 type CaddyCollector struct {
-	targetName, endpoint, host string
-	client                     *prometheus.Client
-	mu                         sync.Mutex
-	previous                   map[string]caddyTuple
-	server                     string
+	targetName, endpoint, host, serverSelector string
+	client                                     *prometheus.Client
+	mu                                         sync.Mutex
+	previous                                   map[string]caddyTuple
+	observedServer                             string
 }
 
 type caddyTuple struct {
@@ -31,8 +31,8 @@ type caddyTuple struct {
 	code             int
 }
 
-func NewCaddyCollector(targetName, endpoint, host string, client *prometheus.Client) *CaddyCollector {
-	return &CaddyCollector{targetName: targetName, endpoint: endpoint, host: host, client: client}
+func NewCaddyCollector(targetName, endpoint, host, serverSelector string, client *prometheus.Client) *CaddyCollector {
+	return &CaddyCollector{targetName: targetName, endpoint: endpoint, host: host, serverSelector: serverSelector, client: client}
 }
 
 func (c *CaddyCollector) Collect(ctx context.Context) (*CollectionResult, error) {
@@ -41,26 +41,29 @@ func (c *CaddyCollector) Collect(ctx context.Context) (*CollectionResult, error)
 	result := &CollectionResult{TargetName: c.targetName, MetricsSource: CaddyMetricsSource, TracksCounterContinuity: true, PollStartedAt: time.Now().UTC()}
 	defer func() { result.PollFinishedAt = time.Now().UTC() }()
 	fail := func(kind string, err error) (*CollectionResult, error) {
-		c.previous, c.server = nil, ""
+		c.previous, c.observedServer = nil, ""
 		result.addEvent(EventSeverityError, kind, "", err.Error())
 		return result, err
 	}
 	if c.client == nil || c.endpoint == "" || c.host == "" {
 		return fail("collector_not_configured", fmt.Errorf("Caddy metrics URL, host, and client are required"))
 	}
-	population := caddyPopulation{host: c.host, tuples: make(map[string]caddyTuple)}
+	population := caddyPopulation{host: c.host, serverSelector: c.serverSelector, tuples: make(map[string]caddyTuple)}
 	_, err := c.client.Scrape(ctx, c.endpoint, population.accept)
 	if err != nil {
 		return fail("metrics_fetch_failed", fmt.Errorf("scraping Caddy metrics: %w", err))
 	}
 	if len(population.tuples) == 0 {
+		if c.serverSelector != "" {
+			return fail("caddy_http_not_observed", fmt.Errorf("HTTP metrics not yet observed for Caddy host %q and server %q; generate traffic and check host/server/metrics configuration", c.host, c.serverSelector))
+		}
 		return fail("caddy_http_not_observed", fmt.Errorf("HTTP metrics not yet observed for Caddy host %q; generate traffic and check host/metrics configuration", c.host))
 	}
 	totals, err := population.totals()
 	if err != nil {
 		return fail("caddy_population_invalid", err)
 	}
-	result.CounterContinuityBreak = c.previous == nil || c.server != population.server
+	result.CounterContinuityBreak = c.previous == nil || c.observedServer != population.observedServer
 	for key, old := range c.previous {
 		current, ok := population.tuples[key]
 		if !ok || current.count < old.count || current.sum < old.sum {
@@ -74,13 +77,13 @@ func (c *CaddyCollector) Collect(ctx context.Context) (*CollectionResult, error)
 		}
 		result.addSample(key, MetricKindCounter, totals[i], unit)
 	}
-	c.previous, c.server = population.tuples, population.server
+	c.previous, c.observedServer = population.tuples, population.observedServer
 	return result, nil
 }
 
 type caddyPopulation struct {
-	host, server string
-	tuples       map[string]caddyTuple
+	host, serverSelector, observedServer string
+	tuples                               map[string]caddyTuple
 }
 
 func (p *caddyPopulation) accept(sample prometheus.Sample) error {
@@ -100,6 +103,9 @@ func (p *caddyPopulation) accept(sample prometheus.Sample) error {
 	if handler, ok := labels["handler"]; ok && handler != "subroute" {
 		return nil
 	}
+	if server := labels["server"]; p.serverSelector != "" && server != "" && server != p.serverSelector {
+		return nil
+	}
 	for _, name := range []string{"host", "handler", "server", "method", "code"} {
 		if labels[name] == "" {
 			return fmt.Errorf("Caddy HTTP population requires nonempty %s label", name)
@@ -109,10 +115,10 @@ func (p *caddyPopulation) accept(sample prometheus.Sample) error {
 	if err != nil || len(labels["code"]) != 3 || code < 100 || code > 599 {
 		return fmt.Errorf("Caddy HTTP population has invalid status code")
 	}
-	if p.server != "" && p.server != labels["server"] {
-		return fmt.Errorf("ambiguous Caddy HTTP population: host %q matches multiple subroute servers", p.host)
+	if p.observedServer != "" && p.observedServer != labels["server"] {
+		return fmt.Errorf("ambiguous Caddy HTTP population: host %q matches subroute servers %q and %q; set server to select one", p.host, p.observedServer, labels["server"])
 	}
-	p.server = labels["server"]
+	p.observedServer = labels["server"]
 	if !finiteNonnegative(sample.Value) || (isCount && !validPrometheusCount(sample.Value)) {
 		return fmt.Errorf("Caddy HTTP population has invalid %s value", sample.Name)
 	}

@@ -67,7 +67,7 @@ func TestCaddyStoredContinuity(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				return collector.NewCaddyCollector("app", server.URL, "app.test", client)
+				return collector.NewCaddyCollector("app", server.URL, "app.test", "", client)
 			}
 			base := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)
 			c := &timedCaddyCollector{collector: newCollector(), at: base}
@@ -273,7 +273,7 @@ func TestCaddyNewTuplesAndIdleKeepRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	base := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)
-	c := &timedCaddyCollector{collector: collector.NewCaddyCollector("app", server.URL, "app.test", client), at: base}
+	c := &timedCaddyCollector{collector: collector.NewCaddyCollector("app", server.URL, "app.test", "", client), at: base}
 	mon := newTestMonitor(t, store, c)
 	if _, err := mon.PollNow(t.Context()); err == nil {
 		t.Fatal("initial missing population should fail")

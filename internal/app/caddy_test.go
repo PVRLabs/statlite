@@ -20,11 +20,13 @@ func TestCaddyCollectorWiring(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprintln(w, `caddy_http_request_duration_seconds_count{host="alpha.test",handler="subroute",server="other",method="GET",code="200"} 40`)
+		fmt.Fprintln(w, `caddy_http_request_duration_seconds_sum{host="alpha.test",handler="subroute",server="other",method="GET",code="200"} 1`)
 		fmt.Fprintln(w, `caddy_http_request_duration_seconds_count{host="alpha.test",handler="subroute",server="srv1",method="GET",code="502"} 3`)
 		fmt.Fprintln(w, `caddy_http_request_duration_seconds_sum{host="alpha.test",handler="subroute",server="srv1",method="GET",code="502"} 0.3`)
 	}))
 	defer server.Close()
-	c, err := newCollector(config.TargetConfig{Name: "app", Type: config.TargetTypeCaddy, URL: server.URL + "/custom/metrics?source=caddy", Host: "alpha.test", Auth: &config.AuthConfig{Type: "basic", Username: "user", Password: "secret"}}, time.Second)
+	c, err := newCollector(config.TargetConfig{Name: "app", Type: config.TargetTypeCaddy, URL: server.URL + "/custom/metrics?source=caddy", Host: "alpha.test", Server: "srv1", Auth: &config.AuthConfig{Type: "basic", Username: "user", Password: "secret"}}, time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

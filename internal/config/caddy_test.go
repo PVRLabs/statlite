@@ -122,3 +122,48 @@ func TestCaddyExactHostValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestCaddyServerConfiguration(t *testing.T) {
+	first := strings.ReplaceAll(caddyTargetYAML, "localhost:2019/metrics", "LOCALHOST:80/metrics")
+	second := strings.ReplaceAll(strings.ReplaceAll(caddyTargetYAML, "name: app", "name: second"), "localhost:2019", "localhost")
+	const website = "    server: Website\n"
+	for _, tc := range []struct{ name, target, wantServer, wantError string }{
+		{"omitted", first, "", ""},
+		{"exact selector", first + website, "Website", ""},
+		{"empty", first + "    server: \"\"\n", "", "server:"},
+		{"null", first + "    server: null\n", "", "server:"},
+		{"leading whitespace", first + "    server: ' Website'\n", "", "server:"},
+		{"trailing whitespace", first + "    server: 'Website '\n", "", "server:"},
+		{"control character", first + "    server: \"Web\\tSite\"\n", "", "server:"},
+		{"interior space", first + "    server: 'Web Site'\n", "Web Site", ""},
+		{"different case", first + website + second + "    server: website\n", "Website", ""},
+		{"duplicate normalized endpoint", first + website + second + website, "", "duplicates Caddy"},
+		{"overlap host only first", first + second + website, "", "overlaps"},
+		{"overlap host only second", first + website + second, "", "overlaps"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, err := Load(writeConfig(t, caddyConfigPrefix+tc.target))
+			if tc.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantError) {
+					t.Fatalf("error %v want %q", err, tc.wantError)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Targets[0].Server != tc.wantServer {
+				t.Fatalf("server %q want %q", cfg.Targets[0].Server, tc.wantServer)
+			}
+		})
+	}
+	for _, value := range []string{"null", `""`, "website"} {
+		t.Run("non-Caddy "+value, func(t *testing.T) {
+			target := strings.ReplaceAll(strings.ReplaceAll(first, "type: caddy", "type: spring"), "    host: alpha.test\n", "")
+			_, err := Load(writeConfig(t, caddyConfigPrefix+target+"    server: "+value+"\n"))
+			if err == nil || !strings.Contains(err.Error(), "server: is supported only for type caddy") {
+				t.Fatalf("error: %v", err)
+			}
+		})
+	}
+}

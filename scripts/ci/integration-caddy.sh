@@ -1,21 +1,22 @@
 #!/bin/sh
 set -eu
 
-# Smoke the documented Caddy named-site shape: pinned Caddy 2.11.4, per_host
+# Smoke the documented Caddy named-site shape: pinned Caddy releases, per_host
 # metrics on the loopback admin endpoint, and two Python standard-library
 # upstreams. StatLite starts before either site has traffic, so the startup
 # poll fails with caddy_http_not_observed and does not schedule the 3s
-# counter follow-up. Later polls are explicit. The check then requires exact
-# host-isolated deltas. It does not exercise HTTPS or the Docker metrics listener.
+# counter follow-up. Later polls verify exact deltas by host and server.
+# The test does not exercise HTTPS or the Docker metrics listener.
 
 SCRIPT_DIR=$(CDPATH=; cd -- "$(dirname -- "$0")" && pwd)
 REPO_DIR=$(CDPATH=; cd -- "$SCRIPT_DIR/../.." && pwd)
 STATLITE_BIN=${STATLITE_BIN:-"$REPO_DIR/statlite"}
 PYTHON_BIN=${PYTHON_BIN:-python3}
-CADDY_VERSION=2.11.4
+CADDY_VERSION=${CADDY_VERSION:-2.11.4}
 ALPHA_PORT=28180
 BETA_PORT=28181
 PROXY_PORT=28182
+SECOND_PROXY_PORT=28184
 ADMIN_PORT=28183
 STATLITE_PORT=19095
 
@@ -87,22 +88,34 @@ command -v "$PYTHON_BIN" >/dev/null 2>&1 || fail "Python is not available: $PYTH
 command -v curl >/dev/null 2>&1 || fail "curl is required"
 command -v jq >/dev/null 2>&1 || fail "jq is required"
 
-case "$(uname -s)-$(uname -m)" in
-Darwin-x86_64)
-	caddy_artifact="caddy_${CADDY_VERSION}_mac_amd64.tar.gz"
+platform="$(uname -s)-$(uname -m)"
+case "$platform" in
+Darwin-x86_64) caddy_platform=mac_amd64 ;;
+Darwin-arm64) caddy_platform=mac_arm64 ;;
+Linux-x86_64) caddy_platform=linux_amd64 ;;
+*) fail "unsupported platform: $platform" ;;
+esac
+caddy_artifact="caddy_${CADDY_VERSION}_${caddy_platform}.tar.gz"
+case "$CADDY_VERSION/$platform" in
+2.11.4/Darwin-x86_64)
 	caddy_checksum="e04eb10f9ce7e2e079bc9bff1bd5d3a3164888d1edbb1a49e5d15be4eab691b57e89ed36bb29c65ba43f1ba8d9279e0967b1003991c13fe4cb78384c3caf25de"
 	;;
-Darwin-arm64)
-	caddy_artifact="caddy_${CADDY_VERSION}_mac_arm64.tar.gz"
+2.11.4/Darwin-arm64)
 	caddy_checksum="3190ae0df98b59ab4b6021556fa35adc3c526a4f3e138776b0eaec8a037cc26121cbbb1ad53453f565551b47d37d5ba4755e2c2c3652256737fe2ce9e53c8ec0"
 	;;
-Linux-x86_64)
-	caddy_artifact="caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+2.11.4/Linux-x86_64)
 	caddy_checksum="8220d1f013b6f27510247b2360c9e0ca9f018feebd82515f07635318b34ff9777ccc8fd0b6e6f2486ce3a33fe389fbb7db12d05baa474f4587509fb4f5ebf1c9"
 	;;
-*)
-	fail "unsupported platform: $(uname -s)-$(uname -m)"
+2.11.9/Darwin-x86_64)
+	caddy_checksum="c36155058098d916a2f3049be3ade6ccb0a1cb0cf3cb50ee8806ea67d5249e567cf053024a5a4d2d50df5ec338c84c52aae1dfb147dfc62cabe1574a36d39282"
 	;;
+2.11.9/Darwin-arm64)
+	caddy_checksum="166a8fdd183dc597ebe3a12d71e2e8eb313ab673ae8d3e286cb92bb0078d04233c23347543f7d7e8285b44136416e6718b0d106afe973de8ede4d81b6809c6bb"
+	;;
+2.11.9/Linux-x86_64)
+	caddy_checksum="0e85544340290a16ce4bfb76fe7d65e9de1bf3a6e67f5ccfff30b30d27ea4c73e078077b7bf3e58ae60b6b12e44327705287059c775bca5782e8ee85ea7edd75"
+	;;
+*) fail "unsupported Caddy version: $CADDY_VERSION" ;;
 esac
 
 printf 'Downloading Caddy %s\n' "$CADDY_VERSION"
@@ -165,6 +178,12 @@ printf '%s\n' \
 	'	metrics {' \
 	'		per_host' \
 	'	}' \
+	"	servers :${PROXY_PORT} {" \
+	'		name website' \
+	'	}' \
+	"	servers :${SECOND_PROXY_PORT} {" \
+	'		name federation' \
+	'	}' \
 	'}' \
 	'' \
 	"http://alpha.test:${PROXY_PORT} {" \
@@ -172,6 +191,9 @@ printf '%s\n' \
 	'}' \
 	"http://beta.test:${PROXY_PORT} {" \
 	"	reverse_proxy 127.0.0.1:${BETA_PORT}" \
+	'}' \
+	"http://alpha.test:${SECOND_PROXY_PORT} {" \
+	"	reverse_proxy 127.0.0.1:${ALPHA_PORT}" \
 	'}' \
 	>"$WORK_DIR/Caddyfile"
 
@@ -197,9 +219,10 @@ request() {
 	host=$1
 	path=$2
 	expect=$3
+	port=${4:-$PROXY_PORT}
 	marker=${host%%.*}
 	code=$(curl --noproxy '*' --max-time 5 -sS -o "$WORK_DIR/response.txt" -w '%{http_code}' \
-		-H "Host: ${host}" "http://127.0.0.1:${PROXY_PORT}${path}") || fail "request to ${host}${path} failed"
+		-H "Host: ${host}" "http://127.0.0.1:${port}${path}") || fail "request to ${host}${path} failed"
 	[ "$code" = "$expect" ] || fail "${host}${path} returned ${code}, want ${expect}"
 	grep -Fxq "${marker} ${expect}" "$WORK_DIR/response.txt" ||
 		fail "${host}${path} reached the wrong upstream: $(cat "$WORK_DIR/response.txt")"
@@ -238,6 +261,12 @@ targets:
     type: caddy
     url: "http://127.0.0.1:${ADMIN_PORT}/metrics"
     host: alpha.test
+    server: website
+  - name: federation
+    type: caddy
+    url: "http://127.0.0.1:${ADMIN_PORT}/metrics"
+    host: alpha.test
+    server: federation
   - name: beta
     type: caddy
     url: "http://127.0.0.1:${ADMIN_PORT}/metrics"
@@ -274,7 +303,8 @@ expect_unobserved() {
 
 expect_unobserved alpha
 expect_unobserved beta
-for name in alpha beta; do
+expect_unobserved federation
+for name in alpha beta federation; do
 	status=$(curl --noproxy '*' --max-time 10 -sS -o "$WORK_DIR/${name}-unobserved.json" -w '%{http_code}' \
 		"$STATLITE_URL/debug/poll-now?target=${name}") || fail "unobserved poll ${name} failed"
 	[ "$status" = "502" ] || fail "unobserved poll ${name} returned HTTP ${status}, want 502"
@@ -285,12 +315,17 @@ for name in alpha beta; do
 		fail "unobserved poll ${name} did not report caddy_http_not_observed"
 done
 
-# The host label is the Host header without the listener port. Prime both
-# sites so the next poll can observe a per-host HTTP population.
+# Send identical Host headers to both named servers and verify their labels.
 request alpha.test /ok 200
 request beta.test /ok 200
+request alpha.test /ok 200 "$SECOND_PROXY_PORT"
 curl --noproxy '*' --max-time 5 -fsS "http://127.0.0.1:${ADMIN_PORT}/metrics" >"$METRICS_FILE"
-grep -F 'host="alpha.test"' "$METRICS_FILE" >/dev/null || fail 'Caddy did not emit alpha.test HTTP metrics'
+for server in website federation; do
+	grep '^caddy_http_request_duration_seconds_count{' "$METRICS_FILE" |
+		grep -F 'host="alpha.test"' |
+		grep -F "server=\"${server}\"" >/dev/null ||
+		fail "Caddy did not emit alpha.test HTTP metrics for $server"
+done
 grep -F 'host="beta.test"' "$METRICS_FILE" >/dev/null || fail 'Caddy did not emit beta.test HTTP metrics'
 
 poll_target() {
@@ -307,15 +342,19 @@ poll_target() {
 # Startup already failed closed, so these explicit polls are adjacent.
 poll_target alpha "$WORK_DIR/alpha-baseline.json"
 poll_target beta "$WORK_DIR/beta-baseline.json"
+poll_target federation "$WORK_DIR/federation-baseline.json"
 
 request alpha.test /ok 200
 request alpha.test /missing 404
 request alpha.test /bad 400
 request alpha.test /fail 500
 request beta.test /ok 200
+request alpha.test /missing 404 "$SECOND_PROXY_PORT"
+request alpha.test /ok 200 "$SECOND_PROXY_PORT"
 
 poll_target alpha "$WORK_DIR/alpha-traffic.json"
 poll_target beta "$WORK_DIR/beta-traffic.json"
+poll_target federation "$WORK_DIR/federation-traffic.json"
 
 assert_delta() {
 	name=$1
@@ -340,6 +379,7 @@ assert_delta() {
 
 assert_delta alpha 4 1 2 1
 assert_delta beta 1 0 0 0
+assert_delta federation 2 1 1 0
 
 assert_series() {
 	name=$1
@@ -369,5 +409,6 @@ assert_series() {
 
 assert_series alpha 4 1 2 1
 assert_series beta 1 0 0 0
+assert_series federation 2 1 1 0
 
 printf '%s\n' 'Caddy smoke test passed.'

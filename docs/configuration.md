@@ -345,11 +345,12 @@ targets:
     host: app.example.com
 ```
 
-`url` is the exact metrics endpoint and `host` is required, matching the Caddy
-host label exactly. See the [Caddy onboarding guide](targets/caddy.md) for
-`per_host`, HTTPS setup, private Docker endpoints, diagnostics, and limitations.
-Optional Basic Auth is supported; health and host-resource options are not.
-Caddy targets require manual configuration.
+`url` is the exact metrics endpoint. Set `host` to the hostname label emitted
+by Caddy. Optionally, use `server` to distinguish multiple Caddy servers
+sharing the same hostname.
+
+See the [Caddy target guide](targets/caddy.md) for all supported configuration
+fields, setup examples, and limitations.
 
 ### Spring Boot Actuator
 
