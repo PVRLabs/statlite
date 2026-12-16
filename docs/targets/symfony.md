@@ -51,6 +51,13 @@ targets:
     prometheus_namespace: my_app
 ```
 
+## Read the dashboard
+
+![StatLite dashboard showing Symfony request counts, grouped HTTP errors, and average latency](../images/symfony-dashboard.webp)
+
+The example shows a traffic surge, a period of elevated average latency, and
+a burst of grouped 4xx and 5xx responses from a Symfony app served by PHP-FPM.
+
 StatLite uses the aggregate response histogram for requests and average
 latency, including unmatched routes, and the aggregate counters for grouped
 4xx and 5xx. Artprima excludes OPTIONS. The profile omits exact 404 and PHP
