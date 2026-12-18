@@ -345,6 +345,8 @@ VALUES (100,'http_requests_total','counter',3), (10,'http_requests_total','count
 		t.Fatal(err)
 	}
 	if len(series.Points) != 3 || series.Points[0].PollID != 200 ||
+		series.Points[0].RequestStartMS != start.Add(-time.Minute).UnixMilli() ||
+		series.Points[1].RequestStartMS != start.UnixMilli() ||
 		series.Points[0].Requests == nil || *series.Points[0].Requests != 2 ||
 		series.Points[1].Requests == nil || *series.Points[1].Requests != 7 ||
 		series.Points[2].Requests == nil || *series.Points[2].Requests != 3 || series.Points[2].HTTP5xx != nil ||

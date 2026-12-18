@@ -45,6 +45,7 @@ func AggregateSeries(series *Series, bucketDuration time.Duration) *Series {
 	}
 
 	out := *series
+	out.BucketMS = bucketDuration.Milliseconds()
 	// Include space for the partial first bucket and the final bucket.
 	span := series.Points[len(series.Points)-1].Timestamp.Sub(first)
 	capacity := len(series.Points)

@@ -18,6 +18,10 @@ type Snapshot struct {
 }
 
 type Series struct {
+	// BucketMS is the nominal UTC bucket width only after aggregation.
+	// Both aggregation paths leave it zero for native points, including
+	// sparse windows where no two polls share a bucket.
+	BucketMS        int64         `json:"bucket_ms,omitempty"`
 	CPUUnit         string        `json:"cpu_unit,omitempty"`
 	CPUUnitAssumed  bool          `json:"cpu_unit_assumed,omitempty"`
 	CPUUnitConflict bool          `json:"cpu_unit_conflict,omitempty"`
@@ -43,6 +47,13 @@ type HostDiskCurrent struct {
 }
 
 type SeriesPoint struct {
+	// Native counter intervals end at Timestamp. RequestStartMS is the request
+	// baseline and ErrorStartMS is the shared baseline of the reported errors.
+	// Both use Unix milliseconds. Zero means unavailable and is omitted from
+	// JSON, so a baseline at the Unix epoch is indistinguishable from missing.
+	// Aggregated points retain neither baseline.
+	RequestStartMS int64 `json:"request_start_ms,omitempty"`
+	ErrorStartMS   int64 `json:"error_start_ms,omitempty"`
 	// cpuUnit is retained for dashboard filtering before aggregation.
 	cpuUnit string
 	// publicCoverage supports public grouping and is never serialized.

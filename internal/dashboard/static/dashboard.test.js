@@ -6,6 +6,58 @@ const dashboard = require("./dashboard.js");
 beforeEach(resetDashboardState);
 afterEach(resetDashboardState);
 
+test("bucket titles clip both edges and native titles use the measured baseline", () => {
+  const series = { bucket_ms: 300000, end: "2026-12-18T14:12:00Z",
+    points: ["14:03", "14:10"].map(time => ({ timestamp: "2026-12-18T" + time + ":00Z" })) };
+  const formatter = new Intl.DateTimeFormat([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const at = time => new Date("2026-12-18T" + time + ":00Z");
+  assert.equal(dashboard.intervalTitle(series, 0), formatter.formatRange(at("14:03"), at("14:05")));
+  assert.equal(dashboard.intervalTitle(series, 1), formatter.formatRange(at("14:10"), at("14:12")));
+  delete series.bucket_ms;
+  series.points[1].request_start_ms = +at("14:08");
+  assert.match(dashboard.intervalTitle(series, 1, "error_start_ms"), /^Observed /);
+  assert.doesNotMatch(dashboard.intervalTitle(series, 1, "request_start_ms"), /Observed|Bucket/);
+});
+
+test("native intervals show both dates across midnight and New Year", () => {
+  for (const month of [6, 11]) {
+    const start = new Date(2026, month, 31, 23, 59);
+    const end = new Date(+start + 120000);
+    const series = { points: [{ timestamp: end.toISOString(), request_start_ms: +start }] };
+    const title = dashboard.intervalTitle(series, 0, "request_start_ms");
+    for (const date of [start, end]) {
+      assert.ok(title.includes(date.toLocaleDateString([], { month: "short" })));
+      if (month === 11) assert.ok(title.includes(String(date.getFullYear())));
+    }
+  }
+});
+
+test("tooltip skips absent points and falls back to observation time for invalid metadata", () => {
+  assert.equal(dashboard.intervalTitle(undefined, 0), "");
+  assert.equal(dashboard.intervalTitle({ points: [{ timestamp: "invalid" }] }, 0), "");
+  const points = [{ timestamp: "2026-12-18T14:00Z", request_start_ms: -1e16 }];
+  for (const bucket_ms of [undefined, -1, "300000", 300000]) {
+    assert.match(dashboard.intervalTitle({ points, bucket_ms }, 0, "request_start_ms"), /^Observed /);
+  }
+});
+
+test("bucket titles distinguish both offsets across spring and fall clock changes", () => {
+  const original = process.env.TZ;
+  try {
+    process.env.TZ = "America/Los_Angeles";
+    for (const [timestamp, offsets] of [
+      ["2026-03-08T08:00:00Z", /GMT-8.*GMT-7/],
+      ["2026-11-01T08:00:00Z", /GMT-7.*GMT-8/]
+    ]) {
+      const series = { points: [{ timestamp }], bucket_ms: 7200000, end: timestamp.slice(0, 10) + "T10:00:00Z" };
+      assert.match(dashboard.intervalTitle(series, 0), offsets);
+    }
+  } finally {
+    if (original === undefined) delete process.env.TZ;
+    else process.env.TZ = original;
+  }
+});
+
 test("targetTypeHelp describes the Spring Actuator integration", () => {
   assert.equal(
     dashboard.targetTypeHelp("spring"),
@@ -214,6 +266,7 @@ test("chart lines hide routine markers while preserving hover and dashed capacit
 
   try {
     dashboard.buildCharts();
+    assert.equal(dashboard.state.charts.requests.options.plugins.tooltip.callbacks.title([]), "");
     for (const chart of Object.values(dashboard.state.charts)) {
       assert.equal(chart.options.animation, false);
       assert.equal(chart.options.interaction.mode, "index");

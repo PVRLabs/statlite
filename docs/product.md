@@ -361,6 +361,15 @@ globally. See the [Attention guide](attention.md) for thresholds, configuration,
 and detailed behavior.
 
 The dashboard covers the last hour, 24 hours, 7 days, 30 days, or 90 days.
+Hover over a point on Requests, HTTP errors or Average latency to see its
+time interval when available. Otherwise, the tooltip shows the observation
+timestamp. Both use local time. These labels leave aggregation and chart
+resolution unchanged.
+Counts remain sums of counter deltas and latency remains weighted by request
+count. A bucket groups polls by timestamp and may contain gaps. Its edges
+are clipped to the query window. A native interval runs from the shared
+counter baseline to the observation time.
+
 The dashboard is intentionally simple, local-first, and collector-neutral.
 
 The 7-day, 30-day, and 90-day charts normally sample the first and last polls
@@ -370,8 +379,9 @@ Gauges can miss intermediate spikes. Request and error counts, their placement
 in time, and average latency can differ from raw-history calculations when
 skipped polls contain missing counters or resets within the same application
 run. These charts are approximate overviews. Latest values and current disk
-readings retain native sample and counter-baseline semantics. The 1-hour and
-24-hour paths are unchanged, and raw stored samples remain authoritative.
+readings retain native sample and counter-baseline semantics. Aggregation
+behavior for the 1-hour and 24-hour views remains unchanged, and raw stored
+samples remain authoritative.
 If frequent restarts or failed-poll groups push the selection above 4,096 poll
 IDs, the dashboard streams raw polls in chronological order and aggregates
 them into the same chart buckets as it reads. This fallback keeps memory

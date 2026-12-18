@@ -79,7 +79,7 @@ func TestPublicMetricsResponseMapsFixedHourAndResourceUnits(t *testing.T) {
 	if body.LatestHTTPObservationAt == nil || !body.LatestHTTPObservationAt.Equal(base.Add(20*time.Second)) {
 		t.Fatalf("HTTP freshness = %v, want latest HTTP poll despite resource-only latest poll", body.LatestHTTPObservationAt)
 	}
-	for _, forbidden := range []string{"interval_seconds", "poll_id", "app_run_id", "raw_requests", "http_404", "host_memory_used_bytes"} {
+	for _, forbidden := range []string{"request_start_ms", "error_start_ms", "bucket_ms", "interval_seconds", "poll_id", "app_run_id", "raw_requests", "http_404", "host_memory_used_bytes"} {
 		if _, ok := point.raw[forbidden]; ok {
 			t.Errorf("metric point exposes %q", forbidden)
 		}
@@ -323,10 +323,14 @@ func requestPublicMetrics(t *testing.T, server *Server, path string) decodedPubl
 		t.Fatal(err)
 	}
 	var raw struct {
-		Points []map[string]json.RawMessage `json:"points"`
+		BucketMS json.RawMessage              `json:"bucket_ms"`
+		Points   []map[string]json.RawMessage `json:"points"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &raw); err != nil {
 		t.Fatal(err)
+	}
+	if raw.BucketMS != nil {
+		t.Fatal("public metrics exposed dashboard bucket_ms")
 	}
 	for i := range body.Points {
 		body.Points[i].raw = raw.Points[i]
