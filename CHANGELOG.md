@@ -4,9 +4,15 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
-## Unreleased
+## v0.11.1 (2026-12-18)
 
 - Add an optional `server` selector for Caddy targets that share a hostname.
+- Show local time ranges when hovering over requests, HTTP errors and average
+  latency. Chart help explains how incomplete polls can affect these intervals.
+- Add a Python Bottle Metrics v1 recipe and demo, and improve dashboard labels
+  for Bottle and Laravel.
+- Expand Docker Compose and VPS deployment guidance, add a Spring Boot Compose
+  demo and preserve the selected version in the systemd installation example.
 
 ## v0.11.0 (2026-12-14)
 

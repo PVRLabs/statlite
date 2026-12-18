@@ -87,7 +87,7 @@ Endpoint aliases are not discovered.
 
 ## Monitoring the same hostname on multiple ports
 
-Available since: v0.11.1-dev
+Available since: v0.11.1
 
 Older StatLite builds may silently ignore `server` and use host-only selection.
 
