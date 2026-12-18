@@ -403,43 +403,6 @@ func TestDashboardSeriesReadSnapshot(t *testing.T) {
 	}
 }
 
-func TestDashboardCounterIntervals(t *testing.T) {
-	s := openTestStore(t)
-	defer s.Close()
-	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	for i, samples := range []map[string]float64{
-		{"http_requests_total": 10, "http_4xx_total": 1, "http_5xx_total": 2},
-		{"http_requests_total": 20, "http_4xx_total": 3},
-		{"http_requests_total": 30, "http_4xx_total": 4, "http_5xx_total": 5},
-		{"http_requests_total": 40, "http_4xx_total": 6, "http_5xx_total": 7},
-	} {
-		dashboardTestPoll(t, s, int64(i+1), start.Add(time.Duration(i)*time.Minute), nil, samples)
-	}
-	end := start.Add(3 * time.Minute)
-	series, err := s.DashboardSeries(t.Context(), "app", start, end, DashboardQuery{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	mixed := series.Points[2]
-	if mixed.HTTP4xx == nil || mixed.HTTP5xx == nil || mixed.ErrorStartMS != 0 ||
-		mixed.RequestStartMS != start.Add(time.Minute).UnixMilli() {
-		t.Fatalf("mismatched error baselines: %+v", mixed)
-	}
-	last := series.Points[3]
-	if last.ErrorStartMS != mixed.Timestamp.UnixMilli() || last.RequestStartMS != last.ErrorStartMS {
-		t.Fatalf("expected common baseline: %+v", last)
-	}
-	clamped, err := s.DashboardSeries(t.Context(), "app", end, end.Add(time.Minute), DashboardQuery{Clamped: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range []SeriesPoint{clamped.Points[0], *clamped.LatestPoint} {
-		if p.Requests != nil || p.HTTP4xx != nil || p.HTTP5xx != nil || p.RequestStartMS != 0 || p.ErrorStartMS != 0 {
-			t.Fatalf("retained counter data at cutoff: %+v", p)
-		}
-	}
-}
-
 func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 	s := openTestStore(t)
 	defer s.Close()
@@ -462,9 +425,8 @@ func TestDashboardSeriesEmptySparseAndErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = AggregateSeries(got, bucket)
-	if got.BucketMS != 0 || got.Points[1].RequestStartMS != start.Add(time.Minute).UnixMilli() ||
-		!got.Points[1].Timestamp.Equal(start.Add(bucket+time.Minute)) {
-		t.Fatalf("sparse history lost native interval: %+v", got)
+	if got.BucketMS != 0 || !got.Points[1].Timestamp.Equal(start.Add(bucket+time.Minute)) {
+		t.Fatalf("sparse history lost native timestamp: %+v", got)
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatal("sparse series changed")

@@ -108,7 +108,7 @@ function buildCharts() {
   state.charts.requests = new Chart(document.getElementById("requests-chart"), {
     type: "line",
     data: { labels: [], datasets: [{ label: "Requests", unit: "requests", data: [], borderColor: palette.requests, backgroundColor: "rgba(96, 165, 250, 0.12)", ...lineStyle, tension: 0.25, spanGaps: false }] },
-    options: chartOptions("request_start_ms")
+    options: chartOptions(true)
   });
   state.charts.errors = new Chart(document.getElementById("errors-chart"), {
     type: "line",
@@ -117,7 +117,7 @@ function buildCharts() {
       { label: "4xx", unit: "responses", data: [], borderColor: palette.http4xx, ...lineStyle, tension: 0.25, spanGaps: false },
       { label: "5xx", unit: "responses", data: [], borderColor: palette.http5xx, ...lineStyle, tension: 0.25, spanGaps: false }
     ] },
-    options: chartOptions("error_start_ms")
+    options: chartOptions(true)
   });
   state.charts.latency = new Chart(document.getElementById("latency-chart"), {
     type: "line",
@@ -155,7 +155,7 @@ function diskChart(id) {
   });
 }
 
-function chartOptions(intervalField) {
+function chartOptions(showInterval = false) {
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -164,7 +164,7 @@ function chartOptions(intervalField) {
     plugins: {
       legend: { display: true, labels: { boxWidth: 32, boxHeight: 8, usePointStyle: true, pointStyle: "line", color: palette.text } },
       tooltip: { callbacks: {
-        ...(intervalField ? { title: ([item] = []) => intervalTitle(item?.chart?.$series, item?.dataIndex, intervalField) } : {}),
+        ...(showInterval ? { title: ([item] = []) => intervalTitle(item?.chart?.$series, item?.dataIndex) } : {}),
         label: (ctx) => ctx.dataset.label + ": " + formatValue(ctx.parsed.y, ctx.dataset.unit)
       } }
     },
@@ -176,7 +176,7 @@ function chartOptions(intervalField) {
 }
 
 function latencyOptions() {
-  const options = chartOptions("request_start_ms");
+  const options = chartOptions(true);
   options.scales = {
     x: { ticks: { color: palette.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { display: false } },
     y: { beginAtZero: true, title: { display: true, text: "ms", color: palette.ticks }, ticks: { color: palette.ticks }, grid: { color: palette.grid } }
@@ -735,7 +735,7 @@ function renderSelectedTarget(selected, selectedSummary, integration) {
   targetTypeNote.textContent = targetTypeNote.hidden ? "" : "For deeper application metrics, you can configure a direct StatLite integration.";
 }
 
-function intervalTitle(series, index, field) {
+function intervalTitle(series, index) {
   const point = series?.points?.[index];
   if (typeof point?.timestamp !== "string") return "";
   const time = Date.parse(point.timestamp);
@@ -744,9 +744,9 @@ function intervalTitle(series, index, field) {
   const observed = () => "Observed " + formatDateTime(point.timestamp);
   if (width != null && (!Number.isSafeInteger(width) || width < 0)) return observed();
   // A clipped first bucket still ends on the original UTC grid.
-  const start = width ? time : point[field];
+  const start = width ? time : Date.parse(series.points[index - 1]?.timestamp);
   const end = width ? Math.min((Math.floor(time / width) + 1) * width, Date.parse(series.end)) : time;
-  if (!Number.isSafeInteger(start) || Math.abs(start) > 8.64e15 || !(start < end)) return observed();
+  if (!(start < end)) return observed();
 
   const from = new Date(start);
   const to = new Date(end);
@@ -782,8 +782,8 @@ function renderSeries(series) {
   const countInterval = bucketInterval
     ? "(" + bucketInterval + " nominal interval)"
     : "since previous poll" + configuredInterval;
-  setText("requests-tooltip", "HTTP request count " + countInterval + ".");
-  setText("errors-tooltip", "HTTP error response counts " + countInterval + ".");
+  setText("requests-interval", countInterval + ".");
+  setText("errors-interval", countInterval + ".");
   const labels = formatTicks(points);
   updateChart(state.charts.requests, labels, [points.map((point) => point.requests)]);
   updateChart(state.charts.errors, labels, [

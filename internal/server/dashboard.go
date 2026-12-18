@@ -29,10 +29,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := strings.ReplaceAll(dashboard.Page, "{{dashboard_script_url}}", dashboard.ScriptPath())
 	page = strings.ReplaceAll(page, "{{dashboard_version}}", html.EscapeString(version.Version))
-	pollingInterval := ""
-	if s.dashboardPollingInterval > 0 {
-		pollingInterval = s.dashboardPollingInterval.String()
-	}
+	pollingInterval := dashboardIntervalLabel(s.dashboardPollingInterval)
 	page = strings.Replace(page, "{{dashboard_polling_interval}}", pollingInterval, 1)
 	page = strings.Replace(page, "{{dashboard_raw_series}}", strconv.FormatBool(s.rawSeries), 1)
 	attentionMarkup := ""
@@ -41,4 +38,18 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 	}
 	page = strings.Replace(page, "{{dashboard_attention}}", attentionMarkup, 1)
 	fmt.Fprint(w, page)
+}
+
+func dashboardIntervalLabel(d time.Duration) string {
+	if d <= 0 {
+		return ""
+	}
+	label := d.String()
+	if d%time.Minute == 0 {
+		label = strings.TrimSuffix(label, "0s")
+	}
+	if d%time.Hour == 0 {
+		label = strings.TrimSuffix(label, "0m")
+	}
+	return label
 }

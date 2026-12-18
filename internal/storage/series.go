@@ -276,7 +276,7 @@ func previousCounterValue(ctx context.Context, db seriesQuerier, targetName stri
 	var appRunID sql.NullInt64
 	var value float64
 	query := `
-SELECT p.id, p.app_run_id, ms.value, p.started_at
+SELECT p.id, p.app_run_id, ms.value
 FROM polls p
 JOIN targets t ON t.id = p.target_id
 JOIN metric_samples ms ON ms.poll_id = p.id
@@ -294,19 +294,14 @@ WHERE t.name = ?
 ORDER BY p.started_at DESC, p.id DESC, ms.id DESC
 LIMIT 1
 `
-	var timestamp string
-	err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value, &timestamp)
+	err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value)
 	if err == sql.ErrNoRows {
 		return counterValue{}, err
 	}
 	if err != nil {
 		return counterValue{}, fmt.Errorf("query previous series sample %q: %w", key, err)
 	}
-	started, err := parseStoredTime(timestamp)
-	if err != nil {
-		return counterValue{}, err
-	}
-	counter := counterValue{startMS: started.UnixMilli(), pollID: pollID, value: value}
+	counter := counterValue{pollID: pollID, value: value}
 	if appRunID.Valid {
 		counter.appRunID = &appRunID.Int64
 	}
@@ -350,7 +345,6 @@ type sampleValue struct {
 }
 
 type counterValue struct {
-	startMS  int64
 	pollID   int64
 	appRunID *int64
 	value    float64
@@ -369,26 +363,6 @@ func buildSeriesPoint(poll *pollSamples, previous map[string]counterValue, start
 	point.HTTP404 = counterDelta(poll, previous, "http_404_total")
 	point.HTTP4xx = counterDelta(poll, previous, "http_4xx_total")
 	point.HTTP5xx = counterDelta(poll, previous, "http_5xx_total")
-	if requestDelta != nil {
-		point.RequestStartMS = previous["http_requests_total"].startMS
-	}
-	// The errors chart has one title for all visible counters.
-	for _, item := range []struct {
-		key   string
-		delta *float64
-	}{
-		{"http_404_total", point.HTTP404}, {"http_4xx_total", point.HTTP4xx}, {"http_5xx_total", point.HTTP5xx},
-	} {
-		if item.delta == nil {
-			continue
-		}
-		startMS := previous[item.key].startMS
-		if point.ErrorStartMS != 0 && point.ErrorStartMS != startMS {
-			point.ErrorStartMS = 0
-			break
-		}
-		point.ErrorStartMS = startMS
-	}
 	point.publicCoverage = publicCounterCoverage{
 		paired4xx: requestDelta != nil && point.HTTP4xx != nil && matchingCounterBaseline(previous, "http_requests_total", "http_4xx_total"),
 		paired5xx: requestDelta != nil && point.HTTP5xx != nil && matchingCounterBaseline(previous, "http_requests_total", "http_5xx_total"),
@@ -464,7 +438,7 @@ func updatePreviousCounters(poll *pollSamples, previous map[string]counterValue)
 		if sample.kind != collector.MetricKindCounter {
 			continue
 		}
-		previous[key] = counterValue{startMS: poll.timestamp.UnixMilli(), pollID: poll.pollID, appRunID: poll.appRunID, value: sample.value}
+		previous[key] = counterValue{pollID: poll.pollID, appRunID: poll.appRunID, value: sample.value}
 	}
 }
 

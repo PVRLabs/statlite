@@ -362,13 +362,15 @@ and detailed behavior.
 
 The dashboard covers the last hour, 24 hours, 7 days, 30 days, or 90 days.
 Hover over a point on Requests, HTTP errors or Average latency to see its
-time interval when available. Otherwise, the tooltip shows the observation
+chart interval when available. Otherwise, the tooltip shows the observation
 timestamp. Both use local time. These labels leave aggregation and chart
 resolution unchanged.
 Counts remain sums of counter deltas and latency remains weighted by request
 count. A bucket groups polls by timestamp and may contain gaps. Its edges
-are clipped to the query window. A native interval runs from the shared
-counter baseline to the observation time.
+are clipped to the query window. For unaggregated points, the chart interval runs
+from the previous point to the current one. The first point shows only its
+timestamp. If a poll omitted a counter, its delta may cover a longer period
+than the chart interval.
 
 The dashboard is intentionally simple, local-first, and collector-neutral.
 

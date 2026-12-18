@@ -2844,3 +2844,14 @@ func TestHandleSampledSeriesRetentionPreservesNativeLatest(t *testing.T) {
 		})
 	}
 }
+
+func TestDashboardIntervalLabel(t *testing.T) {
+	for d, want := range map[time.Duration]string{
+		0: "", 24 * time.Hour: "24h", time.Hour + 30*time.Minute: "1h30m",
+		10 * time.Minute: "10m", time.Minute + 30*time.Second: "1m30s", 30 * time.Second: "30s",
+	} {
+		if got := dashboardIntervalLabel(d); got != want {
+			t.Errorf("dashboardIntervalLabel(%v) = %q, want %q", d, got, want)
+		}
+	}
+}

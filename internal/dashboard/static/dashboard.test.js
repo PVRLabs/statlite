@@ -6,7 +6,7 @@ const dashboard = require("./dashboard.js");
 beforeEach(resetDashboardState);
 afterEach(resetDashboardState);
 
-test("bucket titles clip both edges and native titles use the measured baseline", () => {
+test("bucket titles clip both edges and native titles use adjacent timestamps", () => {
   const series = { bucket_ms: 300000, end: "2026-12-18T14:12:00Z",
     points: ["14:03", "14:10"].map(time => ({ timestamp: "2026-12-18T" + time + ":00Z" })) };
   const formatter = new Intl.DateTimeFormat([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -14,17 +14,21 @@ test("bucket titles clip both edges and native titles use the measured baseline"
   assert.equal(dashboard.intervalTitle(series, 0), formatter.formatRange(at("14:03"), at("14:05")));
   assert.equal(dashboard.intervalTitle(series, 1), formatter.formatRange(at("14:10"), at("14:12")));
   delete series.bucket_ms;
-  series.points[1].request_start_ms = +at("14:08");
-  assert.match(dashboard.intervalTitle(series, 1, "error_start_ms"), /^Observed /);
-  assert.doesNotMatch(dashboard.intervalTitle(series, 1, "request_start_ms"), /Observed|Bucket/);
+  assert.match(dashboard.intervalTitle(series, 0), /^Observed /);
+  const native = new Intl.DateTimeFormat([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  assert.equal(dashboard.intervalTitle(series, 1), native.formatRange(at("14:03"), at("14:10")));
+  for (const timestamp of ["invalid", series.points[1].timestamp, at("14:11").toISOString()]) {
+    series.points[0].timestamp = timestamp;
+    assert.match(dashboard.intervalTitle(series, 1), /^Observed /);
+  }
 });
 
 test("native intervals show both dates across midnight and New Year", () => {
   for (const month of [6, 11]) {
     const start = new Date(2026, month, 31, 23, 59);
     const end = new Date(+start + 120000);
-    const series = { points: [{ timestamp: end.toISOString(), request_start_ms: +start }] };
-    const title = dashboard.intervalTitle(series, 0, "request_start_ms");
+    const series = { points: [start, end].map(date => ({ timestamp: date.toISOString() })) };
+    const title = dashboard.intervalTitle(series, 1);
     for (const date of [start, end]) {
       assert.ok(title.includes(date.toLocaleDateString([], { month: "short" })));
       if (month === 11) assert.ok(title.includes(String(date.getFullYear())));
@@ -35,9 +39,9 @@ test("native intervals show both dates across midnight and New Year", () => {
 test("tooltip skips absent points and falls back to observation time for invalid metadata", () => {
   assert.equal(dashboard.intervalTitle(undefined, 0), "");
   assert.equal(dashboard.intervalTitle({ points: [{ timestamp: "invalid" }] }, 0), "");
-  const points = [{ timestamp: "2026-12-18T14:00Z", request_start_ms: -1e16 }];
+  const points = [{ timestamp: "2026-12-18T14:00Z" }];
   for (const bucket_ms of [undefined, -1, "300000", 300000]) {
-    assert.match(dashboard.intervalTitle({ points, bucket_ms }, 0, "request_start_ms"), /^Observed /);
+    assert.match(dashboard.intervalTitle({ points, bucket_ms }, 0), /^Observed /);
   }
 });
 
@@ -790,7 +794,7 @@ test("request and error tooltips distinguish configured and nominal intervals", 
     for (const [range, label] of Object.entries(intervalLabels)) {
       dashboard.state.range = range;
       dashboard.renderSeries({ points: [] });
-      for (const id of ["requests-tooltip", "errors-tooltip"]) {
+      for (const id of ["requests-interval", "errors-interval"]) {
         assert.ok(document.getElementById(id).textContent.endsWith(label + "."));
       }
     }

@@ -395,8 +395,6 @@ func ClearCutoffCounterBaseline(series *Series, cutoff time.Time) {
 }
 
 func clearSeriesCounterFields(point *SeriesPoint) {
-	point.RequestStartMS = 0
-	point.ErrorStartMS = 0
 	point.Requests = nil
 	point.HTTP404 = nil
 	point.HTTP4xx = nil
