@@ -64,10 +64,13 @@ func (c *CaddyCollector) Collect(ctx context.Context) (*CollectionResult, error)
 		return fail("caddy_population_invalid", err)
 	}
 	result.CounterContinuityBreak = c.previous == nil || c.observedServer != population.observedServer
-	for key, old := range c.previous {
-		current, ok := population.tuples[key]
-		if !ok || current.count < old.count || current.sum < old.sum {
-			result.CounterContinuityBreak = true
+	if !result.CounterContinuityBreak {
+		for key, old := range c.previous {
+			current, ok := population.tuples[key]
+			if !ok || current.count < old.count || current.sum < old.sum {
+				result.CounterContinuityBreak = true
+				break
+			}
 		}
 	}
 	for i, key := range []string{"http_requests_total", "http_404_total", "http_4xx_total", "http_5xx_total", "http_request_time_total_seconds"} {

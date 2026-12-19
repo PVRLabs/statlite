@@ -93,7 +93,8 @@ func (c *nativeHTTPCollector) Collect(ctx context.Context) (*CollectionResult, e
 	total, sums, valid := s.durationTotal()
 	if valid && !result.CounterContinuityBreak {
 		for key, old := range c.previousSums {
-			if sums[key] < old || (current.tuples[key].count == c.previous.tuples[key].count && sums[key] != old) {
+			sum := sums[key]
+			if sum < old || (current.tuples[key].count == c.previous.tuples[key].count && sum != old) {
 				valid = false
 				break
 			}
@@ -219,8 +220,9 @@ func (s *nativeHTTPScrape) durationTotal() (float64, map[string]float64, bool) {
 	sums := make(map[string]float64, len(keys))
 	var total float64
 	for _, key := range keys {
-		sums[key] = s.durations[key].sum
-		total += sums[key]
+		sum := s.durations[key].sum
+		sums[key] = sum
+		total += sum
 	}
 	return total, sums, finiteNonnegative(total)
 }

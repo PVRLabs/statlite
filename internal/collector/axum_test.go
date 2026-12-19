@@ -13,10 +13,14 @@ import (
 )
 
 func axumTuple(route, method, status string, count, duration int) string {
+	return axumTupleWithSum(route, method, status, count, duration, duration)
+}
+
+func axumTupleWithSum(route, method, status string, count, durationCount, sum int) string {
 	labels := fmt.Sprintf("endpoint=%q,method=%q,status=%q", route, method, status)
 	return fmt.Sprintf("axum_http_requests_total{%s} %d\n"+
 		"axum_http_requests_duration_seconds_count{%s} %d\n"+
-		"axum_http_requests_duration_seconds_sum{%s} %d\n", labels, count, labels, duration, labels, duration)
+		"axum_http_requests_duration_seconds_sum{%s} %d\n", labels, count, labels, durationCount, labels, sum)
 }
 
 func TestAxumProfileValidation(t *testing.T) {
@@ -105,6 +109,48 @@ func TestAxumHTTPOnlyContinuity(t *testing.T) {
 		}
 		if latency != poll.latency {
 			t.Errorf("poll %d: latency present = %v, want %v", i, latency, poll.latency)
+		}
+	}
+}
+
+func TestAxumDurationContinuity(t *testing.T) {
+	bodies := make(chan string, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, <-bodies)
+	}))
+	defer server.Close()
+	client, err := prometheus.NewClient(time.Second, DirectRoutePrometheusLimits(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := NewAxumCollector("app", server.URL+"/metrics", client)
+	for i, poll := range []struct {
+		count, sum int
+		latency    bool
+	}{
+		{3, 5, true},
+		{3, 6, false}, // sum changed without a new request
+		{4, 7, true},
+		{5, 2, false}, // sum decreased while count grew
+		{6, 3, true},
+	} {
+		bodies <- axumTupleWithSum("/item", "GET", "200", poll.count, poll.count, poll.sum)
+		result, err := c.Collect(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.CounterContinuityBreak != (i == 0) {
+			t.Fatalf("poll %d: request continuity break = %v, want %v", i, result.CounterContinuityBreak, i == 0)
+		}
+		assertSample(t, result, "http_requests_total", MetricKindCounter, float64(poll.count), "requests")
+		if poll.latency {
+			assertSample(t, result, "http_request_time_total_seconds", MetricKindCounter, float64(poll.sum), "seconds")
+		} else {
+			for _, sample := range result.Samples {
+				if sample.Key == "http_request_time_total_seconds" {
+					t.Fatalf("unexpected latency for %+v", poll)
+				}
+			}
 		}
 	}
 }

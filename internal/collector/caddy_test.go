@@ -145,8 +145,12 @@ func TestCaddyContinuity(t *testing.T) {
 			}
 			body = tc.next
 			r, err = c.Collect(context.Background())
-			if err != nil || r.CounterContinuityBreak != tc.broken {
+			if err != nil || r.CounterContinuityBreak != tc.broken || len(r.Samples) != 5 {
 				t.Fatalf("next: %+v %v", r, err)
+			}
+			r, err = c.Collect(context.Background())
+			if err != nil || r.CounterContinuityBreak || len(r.Samples) != 5 {
+				t.Fatalf("repeated population: %+v %v", r, err)
 			}
 		})
 	}
