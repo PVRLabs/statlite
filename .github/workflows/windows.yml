@@ -41,6 +41,8 @@ jobs:
         run: go test -timeout 5m ./...
       - name: Run storage integration test
         run: go test -timeout 5m -tags=integration ./test/integration/storage
+      - name: Run dashboard storage limit tests
+        run: go test -timeout 5m -tags=integration '-run=^TestDashboard(SeriesSelectionCapFallback|PollSeeksFallBackAfterEmptyHistoricalRuns)$' ./internal/storage
       - name: Run Go static analysis
         run: go vet ./...
       - name: Run dashboard unit tests

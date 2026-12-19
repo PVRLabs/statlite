@@ -55,29 +55,3 @@ func TestDashboardPollSeeksMatchScan(t *testing.T) {
 		}
 	}
 }
-
-func TestDashboardPollSeeksFallBackAfterEmptyHistoricalRuns(t *testing.T) {
-	s := openTestStore(t)
-	defer s.Close()
-	ctx := t.Context()
-	const old = "2026-01-01T00:00:00"
-	if _, err := s.db.ExecContext(ctx, `
-WITH RECURSIVE runs(id) AS (VALUES (1) UNION ALL SELECT id+1 FROM runs WHERE id < ?)
-INSERT INTO app_runs(id,target_id,first_seen_at,last_seen_at)
-SELECT id,1,?,? FROM runs`, dashboardSeekLimit/2+1, old, old); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.ExecContext(ctx, `
-INSERT INTO polls(id,target_id,app_run_id,started_at,finished_at,status)
-SELECT id,target_id,id,first_seen_at,last_seen_at,'ok' FROM app_runs`); err != nil {
-		t.Fatal(err)
-	}
-	start := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
-	run := int64(dashboardSeekLimit/2 + 1)
-	const pollID = dashboardSeekLimit + 1
-	dashboardTestPoll(t, s, pollID, start.Add(time.Minute), &run, nil)
-	ids, err := dashboardPollIDs(ctx, s.db, "app", start, start.Add(time.Hour), 6*time.Hour)
-	if err != nil || !reflect.DeepEqual(ids, []int64{pollID}) {
-		t.Fatalf("fallback returned ids %v, error %v", ids, err)
-	}
-}
