@@ -36,6 +36,32 @@ test("native intervals show both dates across midnight and New Year", () => {
   }
 });
 
+test("extended intervals append a tooltip suffix only for the matching chart and range", () => {
+  const series = { bucket_ms: 300000, end: "2026-12-18T14:12:00Z", points: [
+    { timestamp: "2026-12-18T14:03:00Z", requests_extended: true },
+    { timestamp: "2026-12-18T14:10:00Z", latency_extended: true }
+  ] };
+  assert.match(dashboard.intervalTitle(series, 0, "requests_extended"), / \(extended interval\)$/);
+  assert.doesNotMatch(dashboard.intervalTitle(series, 0, "errors_extended"), /extended interval/);
+  delete series.bucket_ms;
+  assert.match(dashboard.intervalTitle(series, 0, "requests_extended"), /^Observed /);
+  assert.doesNotMatch(dashboard.intervalTitle(series, 0, "requests_extended"), /extended interval/);
+  assert.match(dashboard.intervalTitle(series, 1, "latency_extended"), / \(extended interval\)$/);
+  const [originalDocument, originalChart] = [global.document, global.Chart];
+  global.document = dashboardDocument();
+  global.Chart = class { constructor(_canvas, config) { this.data = config.data; this.options = config.options; } };
+  try {
+    dashboard.buildCharts();
+    for (const [name, field] of [["requests", "requests_extended"], ["errors", "errors_extended"], ["latency", "latency_extended"]]) {
+      const chart = dashboard.state.charts[name];
+      chart.$series = { points: [{ timestamp: "2026-12-18T14:00:00Z" }, { timestamp: "2026-12-18T14:02:00Z", [field]: true }] };
+      assert.match(chart.options.plugins.tooltip.callbacks.title([{ chart, dataIndex: 1 }]), / \(extended interval\)$/);
+    }
+  } finally {
+    [global.document, global.Chart] = [originalDocument, originalChart];
+  }
+});
+
 test("tooltip skips absent points and falls back to observation time for invalid metadata", () => {
   assert.equal(dashboard.intervalTitle(undefined, 0), "");
   assert.equal(dashboard.intervalTitle({ points: [{ timestamp: "invalid" }] }, 0), "");

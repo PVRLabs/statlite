@@ -49,8 +49,13 @@ type HostDiskCurrent struct {
 type SeriesPoint struct {
 	// cpuUnit is retained for dashboard filtering before aggregation.
 	cpuUnit string
+	// baselines retains per-counter continuity metadata for bucket aggregation.
+	baselines counterBaselines
 	// publicCoverage supports public grouping and is never serialized.
 	publicCoverage        publicCounterCoverage
+	RequestsExtended      bool      `json:"requests_extended,omitempty"`
+	ErrorsExtended        bool      `json:"errors_extended,omitempty"`
+	LatencyExtended       bool      `json:"latency_extended,omitempty"`
 	PollID                int64     `json:"poll_id,omitempty"`
 	Timestamp             time.Time `json:"timestamp"`
 	AppRunID              *int64    `json:"app_run_id,omitempty"`
@@ -68,6 +73,16 @@ type SeriesPoint struct {
 	HostDiskUsedBytes     *float64  `json:"host_disk_used_bytes"`
 	HostDiskTotalBytes    *float64  `json:"host_disk_total_bytes"`
 	HostDiskUsage         *float64  `json:"host_disk_usage"`
+}
+
+type counterBaseline struct {
+	earliest time.Time
+	skipped  time.Time
+}
+
+type counterBaselines struct {
+	requests counterBaseline
+	errors   counterBaseline
 }
 
 type publicCounterCoverage struct {

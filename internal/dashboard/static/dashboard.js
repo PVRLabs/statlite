@@ -108,7 +108,7 @@ function buildCharts() {
   state.charts.requests = new Chart(document.getElementById("requests-chart"), {
     type: "line",
     data: { labels: [], datasets: [{ label: "Requests", unit: "requests", data: [], borderColor: palette.requests, backgroundColor: "rgba(96, 165, 250, 0.12)", ...lineStyle, tension: 0.25, spanGaps: false }] },
-    options: chartOptions(true)
+    options: chartOptions("requests_extended")
   });
   state.charts.errors = new Chart(document.getElementById("errors-chart"), {
     type: "line",
@@ -117,7 +117,7 @@ function buildCharts() {
       { label: "4xx", unit: "responses", data: [], borderColor: palette.http4xx, ...lineStyle, tension: 0.25, spanGaps: false },
       { label: "5xx", unit: "responses", data: [], borderColor: palette.http5xx, ...lineStyle, tension: 0.25, spanGaps: false }
     ] },
-    options: chartOptions(true)
+    options: chartOptions("errors_extended")
   });
   state.charts.latency = new Chart(document.getElementById("latency-chart"), {
     type: "line",
@@ -155,7 +155,7 @@ function diskChart(id) {
   });
 }
 
-function chartOptions(showInterval = false) {
+function chartOptions(extendedField) {
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -164,7 +164,7 @@ function chartOptions(showInterval = false) {
     plugins: {
       legend: { display: true, labels: { boxWidth: 32, boxHeight: 8, usePointStyle: true, pointStyle: "line", color: palette.text } },
       tooltip: { callbacks: {
-        ...(showInterval ? { title: ([item] = []) => intervalTitle(item?.chart?.$series, item?.dataIndex) } : {}),
+        ...(extendedField ? { title: ([item] = []) => intervalTitle(item?.chart?.$series, item?.dataIndex, extendedField) } : {}),
         label: (ctx) => ctx.dataset.label + ": " + formatValue(ctx.parsed.y, ctx.dataset.unit)
       } }
     },
@@ -176,7 +176,7 @@ function chartOptions(showInterval = false) {
 }
 
 function latencyOptions() {
-  const options = chartOptions(true);
+  const options = chartOptions("latency_extended");
   options.scales = {
     x: { ticks: { color: palette.ticks, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 }, grid: { display: false } },
     y: { beginAtZero: true, title: { display: true, text: "ms", color: palette.ticks }, ticks: { color: palette.ticks }, grid: { color: palette.grid } }
@@ -735,7 +735,7 @@ function renderSelectedTarget(selected, selectedSummary, integration) {
   targetTypeNote.textContent = targetTypeNote.hidden ? "" : "For deeper application metrics, you can configure a direct StatLite integration.";
 }
 
-function intervalTitle(series, index) {
+function intervalTitle(series, index, extendedField) {
   const point = series?.points?.[index];
   if (typeof point?.timestamp !== "string") return "";
   const time = Date.parse(point.timestamp);
@@ -766,7 +766,7 @@ function intervalTitle(series, index) {
     const formatter = new Intl.DateTimeFormat([], options);
     range = formatter.formatRange?.(from, to) ?? formatter.format(from) + " – " + formatter.format(to);
   }
-  return range;
+  return extendedField && point[extendedField] ? range + " (extended interval)" : range;
 }
 
 function renderSeries(series) {
