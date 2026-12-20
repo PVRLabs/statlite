@@ -54,12 +54,14 @@ func AggregateSeries(series *Series, bucketDuration time.Duration) *Series {
 	}
 	out.Points = make([]SeriesPoint, 0, capacity)
 	acc := newBucketAccumulator(first)
+	acc.bucket = bucketDuration
 	acc.add(series.Points[0])
 	for _, point := range series.Points[1:] {
 		start := bucketStart(point.Timestamp)
 		if !acc.start.Equal(start) {
 			out.Points = append(out.Points, acc.point())
 			acc = newBucketAccumulator(start)
+			acc.bucket = bucketDuration
 		}
 		acc.add(point)
 	}
@@ -77,7 +79,8 @@ func clockBucketStart(timestamp time.Time, bucketDur time.Duration) time.Time {
 }
 
 type bucketAccumulator struct {
-	start time.Time
+	start  time.Time
+	bucket time.Duration
 	// Identity is retained only while every sample in this bucket agrees.
 	identitySet  bool
 	pollIDCommon bool
@@ -85,7 +88,8 @@ type bucketAccumulator struct {
 	pollID       int64
 	appRunID     *int64
 
-	requestsSum, http404Sum, http4xxSum, http5xxSum float64
+	requestsExtended, errorsExtended, latencyExtended bool
+	requestsSum, http404Sum, http4xxSum, http5xxSum   float64
 	requestsN, http404N, http4xxN, http5xxN         int
 
 	latencyWeightedSum, latencyRequestsSum                    float64
@@ -117,6 +121,12 @@ func (a *bucketAccumulator) add(point SeriesPoint) {
 		}
 	}
 
+	if a.bucket > 0 {
+		rawStart := clockBucketStart(point.Timestamp, a.bucket)
+		a.requestsExtended = a.requestsExtended || point.baselines.requests.extended(rawStart, a.bucket)
+		a.errorsExtended = a.errorsExtended || point.baselines.errors.extended(rawStart, a.bucket)
+		a.latencyExtended = a.latencyExtended || point.baselines.latency.extended(rawStart, a.bucket)
+	}
 	addSum(&a.requestsSum, &a.requestsN, point.Requests)
 	addSum(&a.http404Sum, &a.http404N, point.HTTP404)
 	addSum(&a.http4xxSum, &a.http4xxN, point.HTTP4xx)
@@ -137,10 +147,13 @@ func (a *bucketAccumulator) point() SeriesPoint {
 	point := SeriesPoint{
 		Timestamp:             a.start,
 		Requests:              sumResult(a.requestsSum, a.requestsN),
+		RequestsExtended:      a.requestsExtended,
 		HTTP404:               sumResult(a.http404Sum, a.http404N),
 		HTTP4xx:               sumResult(a.http4xxSum, a.http4xxN),
 		HTTP5xx:               sumResult(a.http5xxSum, a.http5xxN),
+		ErrorsExtended:        a.errorsExtended,
 		AverageLatencySeconds: weightedResult(a.latencyWeightedSum, a.latencyRequestsSum),
+		LatencyExtended:       a.latencyExtended,
 		HeapUsedBytes:         avgResult(a.heapSum, a.heapN),
 		ProcessCPUUsage:       avgResult(a.cpuSum, a.cpuN),
 		HostCPUUsage:          avgResult(a.hostCPUSum, a.hostCPUN),

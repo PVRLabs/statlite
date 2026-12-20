@@ -191,6 +191,7 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 				series.Points = append(series.Points, acc.point())
 			}
 			acc = newBucketAccumulator(bucket)
+			acc.bucket = query.Bucket
 		}
 		acc.add(point)
 	}
@@ -206,6 +207,7 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 			series.LatestPoint = &latest
 		}
 		latest = point
+		clearPointIntervalMetadata(&latest)
 		if acc == nil {
 			n := len(series.Points)
 			bucket := clockBucketStart(point.Timestamp, query.Bucket)
@@ -400,4 +402,5 @@ func clearSeriesCounterFields(point *SeriesPoint) {
 	point.HTTP4xx = nil
 	point.HTTP5xx = nil
 	point.AverageLatencySeconds = nil
+	clearPointIntervalMetadata(point)
 }

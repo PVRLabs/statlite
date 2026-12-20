@@ -127,6 +127,7 @@ func seriesForPolls(ctx context.Context, db seriesQuerier, targetName string, st
 
 func readSeriesPoints(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, retentionCutoff time.Time, visit func(SeriesPoint)) error {
 	previous := make(map[string]counterValue, len(seriesCounterKeys))
+	var prevPoint pollRef
 	return readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) error {
 		for _, key := range seriesCounterKeys {
 			if poll.samples[key].kind != collector.MetricKindCounter {
@@ -144,7 +145,8 @@ func readSeriesPoints(ctx context.Context, db seriesQuerier, targetName string, 
 			}
 		}
 		// Also records this poll's counters, even when no baseline was found.
-		if point, include := buildSeriesPoint(&poll, previous, start); include {
+		if point, include := buildSeriesPointAfter(&poll, previous, start, prevPoint); include {
+			prevPoint = pollRef{pollID: point.PollID, timestamp: point.Timestamp, hasPrev: true}
 			visit(point)
 		}
 		return nil
@@ -242,7 +244,12 @@ ORDER BY ` + order
 
 // appendPoll consumes and updates previous in poll order.
 func (series *Series) appendPoll(poll pollSamples, previous map[string]counterValue) {
-	if point, include := buildSeriesPoint(&poll, previous, series.Start); include {
+	var prev pollRef
+	if n := len(series.Points); n > 0 {
+		last := series.Points[n-1]
+		prev = pollRef{pollID: last.PollID, timestamp: last.Timestamp, hasPrev: true}
+	}
+	if point, include := buildSeriesPointAfter(&poll, previous, series.Start, prev); include {
 		series.Points = append(series.Points, point)
 	}
 }
@@ -251,6 +258,7 @@ func (series *Series) finishPoints() {
 	if len(series.Points) > 0 {
 		series.FirstPollID = series.Points[0].PollID
 		latest := series.Points[len(series.Points)-1]
+		clearPointIntervalMetadata(&latest)
 		series.LatestPoint = &latest
 	}
 	setCurrentHostDisk(series)
@@ -275,8 +283,9 @@ func previousCounterValue(ctx context.Context, db seriesQuerier, targetName stri
 	var pollID int64
 	var appRunID sql.NullInt64
 	var value float64
+	var startedAtText string
 	query := `
-SELECT p.id, p.app_run_id, ms.value
+SELECT p.id, p.app_run_id, ms.value, p.started_at
 FROM polls p
 JOIN targets t ON t.id = p.target_id
 JOIN metric_samples ms ON ms.poll_id = p.id
@@ -294,14 +303,18 @@ WHERE t.name = ?
 ORDER BY p.started_at DESC, p.id DESC, ms.id DESC
 LIMIT 1
 `
-	err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value)
+	err := db.QueryRowContext(ctx, query, args...).Scan(&pollID, &appRunID, &value, &startedAtText)
 	if err == sql.ErrNoRows {
 		return counterValue{}, err
 	}
 	if err != nil {
 		return counterValue{}, fmt.Errorf("query previous series sample %q: %w", key, err)
 	}
-	counter := counterValue{pollID: pollID, value: value}
+	startedAt, err := parseStoredTime(startedAtText)
+	if err != nil {
+		return counterValue{}, fmt.Errorf("parse previous series sample %q started_at: %w", key, err)
+	}
+	counter := counterValue{pollID: pollID, timestamp: startedAt, value: value}
 	if appRunID.Valid {
 		counter.appRunID = &appRunID.Int64
 	}
@@ -345,12 +358,48 @@ type sampleValue struct {
 }
 
 type counterValue struct {
-	pollID   int64
-	appRunID *int64
-	value    float64
+	pollID    int64
+	timestamp time.Time
+	appRunID  *int64
+	value     float64
+}
+
+type pollRef struct {
+	pollID    int64
+	timestamp time.Time
+	hasPrev   bool
+}
+
+func (b *counterBaseline) record(prev counterValue, prevPoint pollRef) bool {
+	if b.earliest.IsZero() || prev.timestamp.Before(b.earliest) {
+		b.earliest = prev.timestamp
+	}
+	skipped := prevPoint.hasPrev && prev.pollID != prevPoint.pollID && prev.timestamp.Before(prevPoint.timestamp)
+	if skipped && (b.skipped.IsZero() || prev.timestamp.Before(b.skipped)) {
+		b.skipped = prev.timestamp
+	}
+	return skipped
+}
+
+func (b counterBaseline) extended(bucketStart time.Time, bucket time.Duration) bool {
+	if !b.earliest.IsZero() && b.earliest.Before(bucketStart.Add(-bucket)) {
+		return true
+	}
+	return !b.skipped.IsZero() && b.skipped.Before(bucketStart)
+}
+
+func clearPointIntervalMetadata(point *SeriesPoint) {
+	point.RequestsExtended = false
+	point.ErrorsExtended = false
+	point.LatencyExtended = false
+	point.baselines = counterBaselines{}
 }
 
 func buildSeriesPoint(poll *pollSamples, previous map[string]counterValue, start time.Time) (SeriesPoint, bool) {
+	return buildSeriesPointAfter(poll, previous, start, pollRef{})
+}
+
+func buildSeriesPointAfter(poll *pollSamples, previous map[string]counterValue, start time.Time, prevPoint pollRef) (SeriesPoint, bool) {
 	point := SeriesPoint{
 		PollID:    poll.pollID,
 		Timestamp: poll.timestamp,
@@ -363,6 +412,21 @@ func buildSeriesPoint(poll *pollSamples, previous map[string]counterValue, start
 	point.HTTP404 = counterDelta(poll, previous, "http_404_total")
 	point.HTTP4xx = counterDelta(poll, previous, "http_4xx_total")
 	point.HTTP5xx = counterDelta(poll, previous, "http_5xx_total")
+	if requestDelta != nil {
+		point.RequestsExtended = point.baselines.requests.record(previous["http_requests_total"], prevPoint)
+	}
+	for _, item := range []struct {
+		key   string
+		delta *float64
+	}{
+		{"http_404_total", point.HTTP404},
+		{"http_4xx_total", point.HTTP4xx},
+		{"http_5xx_total", point.HTTP5xx},
+	} {
+		if item.delta != nil && point.baselines.errors.record(previous[item.key], prevPoint) {
+			point.ErrorsExtended = true
+		}
+	}
 	point.publicCoverage = publicCounterCoverage{
 		paired4xx: requestDelta != nil && point.HTTP4xx != nil && matchingCounterBaseline(previous, "http_requests_total", "http_4xx_total"),
 		paired5xx: requestDelta != nil && point.HTTP5xx != nil && matchingCounterBaseline(previous, "http_requests_total", "http_5xx_total"),
@@ -371,6 +435,8 @@ func buildSeriesPoint(poll *pollSamples, previous map[string]counterValue, start
 		matchingCounterBaseline(previous, "http_requests_total", "http_request_time_total_seconds") {
 		value := *requestTimeDelta / *requestDelta
 		point.AverageLatencySeconds = &value
+		point.baselines.latency = point.baselines.requests
+		point.LatencyExtended = point.RequestsExtended
 	}
 	point.HeapUsedBytes = runtimeMemoryValue(poll)
 	point.ProcessCPUUsage = gaugeValue(poll, "process_cpu_usage")
@@ -438,7 +504,7 @@ func updatePreviousCounters(poll *pollSamples, previous map[string]counterValue)
 		if sample.kind != collector.MetricKindCounter {
 			continue
 		}
-		previous[key] = counterValue{pollID: poll.pollID, appRunID: poll.appRunID, value: sample.value}
+		previous[key] = counterValue{pollID: poll.pollID, timestamp: poll.timestamp, appRunID: poll.appRunID, value: sample.value}
 	}
 }
 

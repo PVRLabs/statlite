@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"math"
 	"path/filepath"
 	"reflect"
@@ -459,6 +460,86 @@ func TestDashboardSeriesSparseMatches(t *testing.T) {
 		empty := dashboardSeriesFromPolls(input, base.Add(time.Millisecond), end, nil)
 		if empty.Points != nil || empty.LatestPoint != nil || empty.CurrentHostDisk != nil {
 			t.Fatalf("empty result = %+v", empty)
+		}
+	}
+}
+
+func TestSeriesExtendedIntervals(t *testing.T) {
+	s, base := openTestStore(t), time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	defer s.Close()
+	run1, err := s.EnsureAppRun(t.Context(), "app", &base, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restartAt := base.Add(7 * time.Minute)
+	run2, err := s.EnsureAppRun(t.Context(), "app", &restartAt, restartAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := func(r, e, d float64) map[string]float64 {
+		return map[string]float64{"http_requests_total": r, "http_5xx_total": e, "http_request_time_total_seconds": d}
+	}
+	for _, p := range []struct {
+		id  int64
+		m   time.Duration
+		run *int64
+		s   map[string]float64
+	}{
+		{1, 0, &run1, req(100, 1, 10)}, {2, 1, &run1, req(110, 1, 11)},
+		{3, 2, &run1, map[string]float64{"process_cpu_usage": 0.2}},
+		{4, 3, &run1, req(130, 2, 13)},
+		{5, 4, &run1, map[string]float64{"http_requests_total": 140, "http_request_time_total_seconds": 14}},
+		{6, 5, &run1, req(150, 4, 15)}, {7, 5, &run1, map[string]float64{"process_cpu_usage": 0.3}},
+		{8, 6, &run1, req(160, 4, 16)}, {9, 7, &run2, req(5, 0, 1)},
+		{10, 8, &run2, req(15, 1, 2)}, {11, 9, &run2, req(10, 0, 1)}, {12, 10, &run2, req(20, 1, 2)},
+	} {
+		dashboardTestPoll(t, s, p.id, base.Add(p.m*time.Minute), p.run, p.s)
+	}
+	got, err := s.Series(t.Context(), "app", base, base.Add(11*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := [][3]bool{{}, {}, {}, {true, true, true}, {}, {false, true, false}, {}, {}, {}, {}, {}, {}}
+	for i, w := range want {
+		p := got.Points[i]
+		if gotFlags := [3]bool{p.RequestsExtended, p.ErrorsExtended, p.LatencyExtended}; gotFlags != w {
+			t.Fatalf("point %d (poll %d): got=%v want=%v", i, p.PollID, gotFlags, w)
+		}
+	}
+	rawNormal, _ := json.Marshal(got.Points[1])
+	if strings.Contains(string(rawNormal), "_extended") || got.LatestPoint.RequestsExtended || got.LatestPoint.ErrorsExtended || got.LatestPoint.LatencyExtended {
+		t.Fatalf("unexpected extended flag: json=%s latest=%+v", rawNormal, got.LatestPoint)
+	}
+
+	s2 := openTestStore(t)
+	defer s2.Close()
+	for _, p := range []struct {
+		id int64
+		m  time.Duration
+		s  map[string]float64
+	}{
+		{1, 0, map[string]float64{"http_requests_total": 100}}, {2, 15, map[string]float64{"process_cpu_usage": 0.2}},
+		{3, 29, map[string]float64{"http_requests_total": 120}}, {4, 30, map[string]float64{"http_requests_total": 130}},
+		{5, 59, map[string]float64{"process_cpu_usage": 0.3}}, {6, 60, map[string]float64{"http_requests_total": 160}},
+		{7, 89, map[string]float64{"http_requests_total": 170}}, {8, 120, map[string]float64{"http_requests_total": 200}},
+		{9, 149, map[string]float64{"http_requests_total": 210}},
+	} {
+		dashboardTestPoll(t, s2, p.id, base.Add(p.m*time.Minute), nil, p.s)
+	}
+	const bucket = 30 * time.Minute
+	sampled, err := s2.DashboardSeries(t.Context(), "app", base, base.Add(3*time.Hour), DashboardQuery{Bucket: bucket})
+	if err != nil {
+		t.Fatal(err)
+	}
+	native, err := s2.Series(t.Context(), "app", base, base.Add(3*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	agg, wantAgg := AggregateSeries(sampled, bucket), AggregateSeries(native, bucket)
+	for i, w := range []bool{false, false, true, true} {
+		p, n := agg.Points[i], wantAgg.Points[i]
+		if p.RequestsExtended != w || n.RequestsExtended != w || p.ErrorsExtended || p.LatencyExtended {
+			t.Fatalf("bucket %d: sampled=%v native=%v want=%v", i, p.RequestsExtended, n.RequestsExtended, w)
 		}
 	}
 }
