@@ -90,7 +90,7 @@ type bucketAccumulator struct {
 
 	requestsExtended, errorsExtended, latencyExtended bool
 	requestsSum, http404Sum, http4xxSum, http5xxSum   float64
-	requestsN, http404N, http4xxN, http5xxN         int
+	requestsN, http404N, http4xxN, http5xxN           int
 
 	latencyWeightedSum, latencyRequestsSum                    float64
 	heapSum, cpuSum, hostCPUSum                               float64
@@ -122,10 +122,11 @@ func (a *bucketAccumulator) add(point SeriesPoint) {
 	}
 
 	if a.bucket > 0 {
-		rawStart := clockBucketStart(point.Timestamp, a.bucket)
-		a.requestsExtended = a.requestsExtended || point.baselines.requests.extended(rawStart, a.bucket)
-		a.errorsExtended = a.errorsExtended || point.baselines.errors.extended(rawStart, a.bucket)
-		a.latencyExtended = a.latencyExtended || point.baselines.latency.extended(rawStart, a.bucket)
+		a.requestsExtended = a.requestsExtended || point.baselines.requests.extended(a.start, a.bucket)
+		a.errorsExtended = a.errorsExtended || point.baselines.errors.extended(a.start, a.bucket)
+		if point.AverageLatencySeconds != nil {
+			a.latencyExtended = a.latencyExtended || point.baselines.requests.extended(a.start, a.bucket)
+		}
 	}
 	addSum(&a.requestsSum, &a.requestsN, point.Requests)
 	addSum(&a.http404Sum, &a.http404N, point.HTTP404)

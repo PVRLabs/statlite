@@ -49,21 +49,21 @@ type HostDiskCurrent struct {
 type SeriesPoint struct {
 	// cpuUnit is retained for dashboard filtering before aggregation.
 	cpuUnit string
-	// publicCoverage supports public grouping and is never serialized.
-	publicCoverage publicCounterCoverage
 	// baselines retains per-counter continuity metadata for bucket aggregation.
-	baselines             counterBaselines
+	baselines counterBaselines
+	// publicCoverage supports public grouping and is never serialized.
+	publicCoverage        publicCounterCoverage
+	RequestsExtended      bool      `json:"requests_extended,omitempty"`
+	ErrorsExtended        bool      `json:"errors_extended,omitempty"`
+	LatencyExtended       bool      `json:"latency_extended,omitempty"`
 	PollID                int64     `json:"poll_id,omitempty"`
 	Timestamp             time.Time `json:"timestamp"`
 	AppRunID              *int64    `json:"app_run_id,omitempty"`
 	Requests              *float64  `json:"requests"`
-	RequestsExtended      bool      `json:"requests_extended,omitempty"`
 	HTTP404               *float64  `json:"http_404"`
 	HTTP4xx               *float64  `json:"http_4xx"`
 	HTTP5xx               *float64  `json:"http_5xx"`
-	ErrorsExtended        bool      `json:"errors_extended,omitempty"`
 	AverageLatencySeconds *float64  `json:"average_latency_seconds"`
-	LatencyExtended       bool      `json:"latency_extended,omitempty"`
 	HeapUsedBytes         *float64  `json:"heap_used_bytes"`
 	ProcessCPUUsage       *float64  `json:"process_cpu_usage"`
 	HostCPUUsage          *float64  `json:"host_cpu_usage"`
@@ -83,7 +83,6 @@ type counterBaseline struct {
 type counterBaselines struct {
 	requests counterBaseline
 	errors   counterBaseline
-	latency  counterBaseline
 }
 
 type publicCounterCoverage struct {

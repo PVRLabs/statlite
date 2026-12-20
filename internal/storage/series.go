@@ -435,7 +435,6 @@ func buildSeriesPointAfter(poll *pollSamples, previous map[string]counterValue, 
 		matchingCounterBaseline(previous, "http_requests_total", "http_request_time_total_seconds") {
 		value := *requestTimeDelta / *requestDelta
 		point.AverageLatencySeconds = &value
-		point.baselines.latency = point.baselines.requests
 		point.LatencyExtended = point.RequestsExtended
 	}
 	point.HeapUsedBytes = runtimeMemoryValue(poll)

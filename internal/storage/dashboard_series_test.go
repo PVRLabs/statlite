@@ -495,6 +495,11 @@ func TestSeriesExtendedIntervals(t *testing.T) {
 	} {
 		dashboardTestPoll(t, s, p.id, base.Add(p.m*time.Minute), p.run, p.s)
 	}
+	// A failed poll without metric samples should not break continuity between sampled polls.
+	failedStamp := formatSortableTime(base.Add(30 * time.Second))
+	if _, err := s.db.Exec(`INSERT INTO polls(id,target_id,app_run_id,started_at,finished_at,status) VALUES(13,1,?,?,?,'error')`, run1, failedStamp, failedStamp); err != nil {
+		t.Fatal(err)
+	}
 	got, err := s.Series(t.Context(), "app", base, base.Add(11*time.Minute))
 	if err != nil {
 		t.Fatal(err)
@@ -509,6 +514,39 @@ func TestSeriesExtendedIntervals(t *testing.T) {
 	rawNormal, _ := json.Marshal(got.Points[1])
 	if strings.Contains(string(rawNormal), "_extended") || got.LatestPoint.RequestsExtended || got.LatestPoint.ErrorsExtended || got.LatestPoint.LatencyExtended {
 		t.Fatalf("unexpected extended flag: json=%s latest=%+v", rawNormal, got.LatestPoint)
+	}
+
+	// Clearing metadata on LatestPoint must apply even when the latest point itself is extended.
+	extEnd := base.Add(3 * time.Minute)
+	latestExt, err := s.Series(t.Context(), "app", base, extEnd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastPoint := latestExt.Points[len(latestExt.Points)-1]
+	if !lastPoint.RequestsExtended || !lastPoint.ErrorsExtended || !lastPoint.LatencyExtended {
+		t.Fatalf("expected latest series point to be extended, got %+v", lastPoint)
+	}
+	tx, err := s.db.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	streamedExt, err := streamDashboardBuckets(t.Context(), tx, "app", base.Add(2*time.Minute), extEnd, DashboardQuery{Bucket: 30 * time.Minute})
+	tx.Rollback()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !streamedExt.Points[0].RequestsExtended || !streamedExt.Points[0].ErrorsExtended || !streamedExt.Points[0].LatencyExtended {
+		t.Fatalf("expected streamed bucket to be extended, got %+v", streamedExt.Points[0])
+	}
+	sampledExt, err := s.DashboardSeries(t.Context(), "app", base, extEnd, DashboardQuery{Bucket: 30 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, series := range map[string]*Series{"native": latestExt, "streamed": streamedExt, "sampled": sampledExt} {
+		rawLatest, _ := json.Marshal(series.LatestPoint)
+		if series.LatestPoint == nil || series.LatestPoint.PollID != 4 || series.LatestPoint.RequestsExtended || series.LatestPoint.ErrorsExtended || series.LatestPoint.LatencyExtended || strings.Contains(string(rawLatest), "_extended") {
+			t.Fatalf("%s latest point retained extended flag: %s", name, rawLatest)
+		}
 	}
 
 	s2 := openTestStore(t)
@@ -541,5 +579,99 @@ func TestSeriesExtendedIntervals(t *testing.T) {
 		if p.RequestsExtended != w || n.RequestsExtended != w || p.ErrorsExtended || p.LatencyExtended {
 			t.Fatalf("bucket %d: sampled=%v native=%v want=%v", i, p.RequestsExtended, n.RequestsExtended, w)
 		}
+	}
+}
+
+func TestExtendedIntervalsPartialFirstBucket(t *testing.T) {
+	const bucket = 30 * time.Minute
+	base := time.Date(2026, 9, 1, 10, 0, 0, 0, time.UTC)
+	partialStart := base.Add(15 * time.Minute)
+	partialEnd := base.Add(30 * time.Minute)
+	reqDur := func(r, d float64) map[string]float64 {
+		return map[string]float64{"http_requests_total": r, "http_request_time_total_seconds": d}
+	}
+	for _, tc := range []struct {
+		name  string
+		polls []struct {
+			id int64
+			m  time.Duration
+			s  map[string]float64
+		}
+		want bool
+	}{
+		{
+			name: "skipped_baseline_before_partial_start",
+			polls: []struct {
+				id int64
+				m  time.Duration
+				s  map[string]float64
+			}{
+				{1, 10, reqDur(100, 10)},
+				{2, 18, map[string]float64{"process_cpu_usage": 0.2}},
+				{3, 20, reqDur(120, 12)},
+			},
+			want: true,
+		},
+		{
+			name: "baseline_before_partial_start_minus_bucket",
+			polls: []struct {
+				id int64
+				m  time.Duration
+				s  map[string]float64
+			}{
+				{1, -20, reqDur(100, 10)},
+				{2, 20, reqDur(120, 12)},
+				{3, 25, reqDur(130, 13)},
+			},
+			want: true,
+		},
+		{
+			name: "baseline_within_partial_start_minus_bucket",
+			polls: []struct {
+				id int64
+				m  time.Duration
+				s  map[string]float64
+			}{
+				{1, 10, reqDur(100, 10)},
+				{2, 20, reqDur(120, 12)},
+				{3, 25, reqDur(130, 13)},
+			},
+			want: false,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := openTestStore(t)
+			defer s.Close()
+			for _, p := range tc.polls {
+				dashboardTestPoll(t, s, p.id, base.Add(p.m*time.Minute), nil, p.s)
+			}
+			sampled, err := s.DashboardSeries(t.Context(), "app", partialStart, partialEnd, DashboardQuery{Bucket: bucket})
+			if err != nil {
+				t.Fatal(err)
+			}
+			native, err := s.Series(t.Context(), "app", partialStart, partialEnd)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tx, err := s.db.BeginTx(t.Context(), &sql.TxOptions{ReadOnly: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			streamed, err := streamDashboardBuckets(t.Context(), tx, "app", partialStart, partialEnd, DashboardQuery{Bucket: bucket})
+			tx.Rollback()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for path, res := range map[string]*Series{
+				"sampled":  AggregateSeries(sampled, bucket),
+				"native":   AggregateSeries(native, bucket),
+				"streamed": streamed,
+			} {
+				p := res.Points[0]
+				if p.RequestsExtended != tc.want || p.LatencyExtended != tc.want || p.ErrorsExtended {
+					t.Fatalf("%s: got (req=%v err=%v lat=%v), want req=lat=%v err=false", path, p.RequestsExtended, p.ErrorsExtended, p.LatencyExtended, tc.want)
+				}
+			}
+		})
 	}
 }
