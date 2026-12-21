@@ -129,14 +129,19 @@ or one [Traefik service](docs/targets/traefik.md).
 
 ## Alerts and automation
 
-Use scheduled API checks to get notified when collection fails, an application
-reports unhealthy, the HTTP 5xx rate exceeds a threshold, host memory or disk
-usage is high, or process CPU usage stays high.
+Get notified when collection fails, an app reports unhealthy, or its HTTP
+5xx rate exceeds your threshold. The [API automation examples](examples/api-automation/)
+also check host resources and sustained CPU usage.
 
-Run the [API automation examples](examples/api-automation/) with cron or a
-systemd timer and connect them to your preferred notification service. The
-[Telegram recipe](examples/api-automation/telegram.md) is a complete example
-for health and collection alerts, with recovery messages.
+Start with [ntfy](examples/api-automation/ntfy.md), use
+[Telegram](examples/api-automation/telegram.md), or
+[build your own notification integration](examples/api-automation/custom-notifiers.md).
+Your [cron job or systemd
+timer](examples/api-automation/alerts.md) runs external scripts that query
+StatLite and send alerts and recoveries. StatLite itself does neither
+scheduling nor notification delivery. For targets without usable HTTP metrics,
+set `CHECK_HTTP_5XX=false` in the [launcher configuration](examples/api-automation/alerts.md#configure-the-checks)
+to avoid recurring UNKNOWN results and failed jobs.
 
 ## Supported metric sources
 

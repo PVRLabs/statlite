@@ -19,6 +19,9 @@ if ! result=$(printf '%s' "$response" | jq -er \
   --arg minimum "$MIN_REQUESTS" --arg threshold "$MAX_5XX_RATE" '
   # jq date parsing needs whole seconds; the API can include fractional seconds.
   def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
+  def display_rate:
+    if env.STATLITE_NOTIFICATION_DETAIL != null then ((. * 100 | tostring) + "%")
+    else tostring end;
   (try ($age | tonumber) catch null) as $max_age |
   (try ($minimum | tonumber) catch null) as $min_requests |
   (try ($threshold | tonumber) catch null) as $max_rate |
@@ -36,15 +39,19 @@ if ! result=$(printf '%s' "$response" | jq -er \
     ([.points[] | select(.requests != null or .avg_latency_ms != null or
                         .http_4xx != null or .http_5xx != null)] | last) as $point |
     if $point == null then "2:UNKNOWN: no usable HTTP point"
-    elif $point.requests == null or $point.requests < $min_requests then
+    elif ($point.requests | type) != "number" or $point.requests < 0 then
+      "2:UNKNOWN: request count is unavailable"
+    elif $point.requests < $min_requests and env.STATLITE_SCHEDULED_HTTP == "1" then
+      "2:LOW_TRAFFIC"
+    elif $point.requests < $min_requests then
       "2:UNKNOWN: recent HTTP point has insufficient requests"
     # A null rate means incomplete paired 5xx coverage, not zero errors.
-    elif $point.http_5xx_rate == null then
+    elif ($point.http_5xx_rate | type) != "number" then
       "2:UNKNOWN: 5xx rate is unavailable for the recent HTTP point"
     elif $point.http_5xx_rate > $max_rate then
-      "1:ALERT: 5xx rate \($point.http_5xx_rate) exceeds \($max_rate) across \($point.requests) requests"
+      "1:ALERT: 5xx rate \($point.http_5xx_rate | display_rate) exceeds \($max_rate | display_rate) across \($point.requests) requests"
     else
-      "0:OK: 5xx rate \($point.http_5xx_rate) across \($point.requests) requests"
+      "0:OK: 5xx rate \($point.http_5xx_rate | display_rate) across \($point.requests) requests"
     end
   end' 2>/dev/null); then
   echo "UNKNOWN: invalid metrics response or check configuration"

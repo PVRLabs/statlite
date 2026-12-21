@@ -281,12 +281,10 @@ small and focused.
 
 StatLite's read-only [external API](api.md) exposes collection status, recent
 collector events, and derived metrics for scheduled checks and external
-automation. The [Telegram alert recipe](../examples/api-automation/telegram.md)
-uses a scheduled script to send alerts and recovery messages for application
-health, and can also wrap the supplied HTTP error and CPU checks. It handles
-state and deduplication outside the StatLite process. Operators configure the
-checks, schedule, and bot; broader paging and escalation remain outside
-StatLite's intended scope.
+automation. The [scheduled alert recipe](../examples/api-automation/alerts.md)
+pairs health and HTTP error checks with ntfy or Telegram. External scripts
+handle delivery and deduplication. Operators configure the checks, schedule
+and destination.
 
 ## What StatLite deliberately leaves out
 

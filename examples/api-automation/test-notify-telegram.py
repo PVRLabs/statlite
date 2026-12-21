@@ -126,6 +126,7 @@ pathlib.Path(args[args.index("--output") + 1]).write_text(
             self.assertEqual(list(root.glob("*.response.*")), [])
 
             # Only the first stdout line becomes user-facing detail; stderr stays local.
+            env.pop("ALERT_DETAIL", None)
             detailed = subprocess.run(
                 ["sh", str(HELPER), "sh", "-c",
                  "printf 'ALERT: application=DOWN\\nprivate second line\\n'; "

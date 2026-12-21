@@ -11,11 +11,9 @@ contract. Callers own their thresholds, schedules, deduplication, and
 notification delivery. This API does not implement alert rules or delivery.
 
 For runnable one-shot checks with caller-owned thresholds, see the
-[automation cookbook](../examples/api-automation/). For example, the
-[Telegram health alert recipe](../examples/api-automation/telegram.md) uses
-`/api/v1/status` to send alerts and recovery messages on known health
-transitions, with scheduling, state tracking, and delivery handled by a shell
-wrapper.
+[automation cookbook](../examples/api-automation/). The [scheduled alert recipe](../examples/api-automation/alerts.md)
+uses status and metrics checks with ntfy or Telegram. External scripts track
+transitions and send notifications.
 
 ## Access and target selection
 

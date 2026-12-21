@@ -21,14 +21,22 @@ if ! result=$(printf '%s' "$response" | jq -er \
   # jq date parsing needs whole seconds; the API can include fractional seconds.
   def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
   def age($time; $now): if $time == null then null else try ($now - ($time | epoch)) catch null end;
+  ($unhealthy | split(",")) as $bad |
+  def unhealthy: . as $value | $value != null and ($bad | index($value)) != null;
+  # Public topics only receive known status words, never arbitrary source text.
+  def describe($label):
+    if . == null then empty
+    elif env.STATLITE_NOTIFICATION_DETAIL != "summary" then "\($label) health is \(.)"
+    elif unhealthy then
+      if . == "DOWN" or . == "OUT_OF_SERVICE" then "\($label) health is \(.)"
+      else "\($label) reports unhealthy" end
+    else empty end;
   def health_summary:
-    [if .application_health != null then "Application health is \(.application_health)" else empty end,
-     if .dependency_health != null then "Dependency health is \(.dependency_health)" else empty end] |
-    join("; ") + ".";
+    [(.application_health | describe("Application")), (.dependency_health | describe("Dependency"))] |
+    if length == 0 then "Health check passed." else join("; ") + "." end;
   (try ($poll_age | tonumber) catch null) as $max_poll |
   (try ($health_age | tonumber) catch null) as $max_health |
   now as $now |
-  ($unhealthy | split(",")) as $bad |
   if $max_poll == null or $max_poll <= 0 or $max_health == null or $max_health <= 0 then
     "2:UNKNOWN: age limits must be positive numbers"
   elif .target != $target then "2:UNKNOWN: unexpected status target"
@@ -38,13 +46,15 @@ if ! result=$(printf '%s' "$response" | jq -er \
   elif (age(.last_poll_at; $now)) as $age | $age == null or $age < -30 or $age > $max_poll then
     "2:UNKNOWN: latest poll is unavailable or stale"
   elif .collection_status == "error" then
-    "1:ALERT: latest collection failed (consecutive failures: \(.consecutive_collection_failures))"
+    if env.STATLITE_NOTIFICATION_DETAIL == "summary" and (.consecutive_collection_failures | type) != "number" then
+      "1:ALERT: latest collection failed"
+    else
+      "1:ALERT: latest collection failed (consecutive failures: \(.consecutive_collection_failures))"
+    end
   # Health may come from an older successful poll, so check its own timestamp.
   elif (age(.health_observed_at; $now)) as $age | $age == null or $age < -30 or $age > $max_health then
     "2:UNKNOWN: reported health is unavailable or stale"
-  elif (.application_health as $app | .dependency_health as $dep |
-        (($app != null and ($bad | index($app)) != null) or
-         ($dep != null and ($bad | index($dep)) != null))) then
+  elif (.application_health | unhealthy) or (.dependency_health | unhealthy) then
     "1:ALERT: \(health_summary)"
   elif .application_health == null then
     "2:UNKNOWN: application health is unreported"

@@ -7,6 +7,17 @@ triggered, and `2` means the script could not evaluate the condition, including
 missing or stale data and API errors. A caller can route those outcomes to its
 own notification system.
 
+## Scheduled alerts
+
+Start with [ntfy](ntfy.md) or configure [Telegram](telegram.md), then
+[schedule health and HTTP 5xx checks](alerts.md) with cron or systemd.
+You can also [build a custom notifier](custom-notifiers.md) and use the same
+checks, schedule and [optional heartbeat](alerts.md#optional-heartbeat).
+
+If the target lacks HTTP request counts or 5xx rates, set `CHECK_HTTP_5XX=false`
+in `health.env` to avoid recurring job failures. A fresh request count below
+the traffic minimum still permits a heartbeat and leaves alert state unchanged.
+
 ## Common checks
 
 | Goal | Script | When it alerts |
@@ -141,31 +152,14 @@ done
 The caller owns scheduling, deduplication, notification delivery, and any
 response to exit status `2`. The scripts keep no alert state.
 
-You can use exit status `1` to send a message through a service you already
-use, such as an ntfy topic, Slack or Discord webhook, Telegram bot, or another
-HTTP notifier. Keep exit status `2` separate so missing data or an API error
-does not become a condition alert. For example, replace the `printf` actions
-with your own notification and check-failure handling:
+## Test without sending external messages
+
+On Linux with Python 3 and OpenSSL, run these from the repository root.
+The tests use real jq and flock, a loopback HTTPS server for ntfy, and
+a fake Telegram transport.
 
 ```sh
-if TARGET=my-app ./examples/api-automation/check-http-5xx.sh; then
-  : # OK
-else
-  case $? in
-    1) printf '%s\n' 'send a 5xx alert through your notifier' ;;
-    2) printf '%s\n' 'report that the check could not be evaluated' ;;
-  esac
-fi
-```
-
-For a complete scheduled health notification example, use the
-[Telegram alert recipe](telegram.md), which adds transition state and delivery
-with a small wrapper around these checks.
-
-To verify the notifier on Linux without sending messages:
-
-```sh
+python3 examples/api-automation/test-notify-ntfy.py
 python3 examples/api-automation/test-notify-telegram.py
+python3 examples/api-automation/test-run-alerts.py
 ```
-
-The focused test uses real `jq` and `flock` with a fake Telegram transport.

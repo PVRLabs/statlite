@@ -1,24 +1,7 @@
 # Telegram application health alerts
 
-Use StatLite's status API and a scheduled shell script to send Telegram alerts
-and recovery messages. These six steps take you from creating your own bot to
-verifying delivery and enabling automatic checks. The main path uses a private
-chat; group chats are an optional variation below.
-
-## Before you begin
-
-Use a Linux host with `/bin/sh`, `curl`, `jq`, `flock` (usually util-linux),
-`mktemp`, and cron or systemd. Keep the scripts from this directory together,
-for example under `/opt/statlite/examples/api-automation`, readable and
-executable by your scheduling user. Configure the application target in
-StatLite first. The examples use an existing unprivileged user named
-`statlite-alerts` with a home directory at `/home/statlite-alerts`.
-
-If that account does not exist, ask your administrator to create it before
-continuing. Run the configuration and launcher commands as `statlite-alerts`,
-with `HOME=/home/statlite-alerts`. The systemd installation commands explicitly
-require administrator privileges. Keep StatLite running and reachable from
-this account throughout setup.
+Use a private chat or group to receive alerts and recoveries. First complete
+the [shared setup](alerts.md#prepare-the-account) as the scheduling user.
 
 ## 1. Create your bot
 
@@ -33,17 +16,6 @@ Send `/newbot`, then follow BotFather's prompts:
 You create your own bot; there is no shared StatLite notification bot.
 Success means BotFather confirms creation and supplies a link to your new bot
 and its token. See Telegram's [bot setup guide](https://core.telegram.org/bots/features#botfather).
-
-Before using the token from the terminal, create its protected configuration
-as the scheduling user:
-
-```sh
-umask 077
-mkdir -p "$HOME/.config/statlite-alerts" "$HOME/.local/state/statlite-alerts"
-chmod 700 "$HOME/.config/statlite-alerts" "$HOME/.local/state/statlite-alerts"
-touch "$HOME/.config/statlite-alerts/health.env"
-chmod 600 "$HOME/.config/statlite-alerts/health.env"
-```
 
 Open `$HOME/.config/statlite-alerts/health.env` in an editor and save this
 assignment, replacing the placeholder with your token:
@@ -112,109 +84,19 @@ bot with no webhook or other update consumer, otherwise updates may be
 consumed elsewhere. If curl fails, check the saved token and network access;
 never print the token to diagnose it.
 
-## 4. Configure StatLite notifications
+## 4. Test delivery
 
-Keep the token and chat ID already saved in `health.env`. Append the remaining
-settings below in your editor, adjusting them for your deployment:
-
-```sh
-BASE_URL='http://127.0.0.1:9090'
-TARGET='my-app'
-UNHEALTHY_VALUES='DOWN,OUT_OF_SERVICE'
-MAX_POLL_AGE_SECONDS='180'
-MAX_HEALTH_AGE_SECONDS='300'
-SERVER_NAME='my VPS (pvrlabs-prod-01)'
-CHECK_NAME="${TARGET} health on ${SERVER_NAME}"
-STATE_FILE='/home/statlite-alerts/.local/state/statlite-alerts/my-app-health.state'
-```
-
-`BASE_URL` is your reachable StatLite address. `TARGET` must exactly match its
-configured target name, and that target's integration must report application
-health. Set `UNHEALTHY_VALUES` to the exact unhealthy values your integration
-uses. Successful metrics collection alone does not satisfy this check.
-
-`SERVER_NAME` is the display label you want in messages, such as
-`my VPS (production-1)` or `production-1`. It need not match the operating
-system hostname. `CHECK_NAME` combines it with `TARGET`; customize that
-assignment for other conditions, such as CPU or HTTP errors.
-
-Create `/home/statlite-alerts/check-health` with mode 700:
+Add this setting alongside the bot token and chat ID in `health.env`:
 
 ```sh
-#!/bin/sh
-set -eu
-set -a
-. /home/statlite-alerts/.config/statlite-alerts/health.env
-set +a
-exec /opt/statlite/examples/api-automation/notify-telegram.sh \
-  /opt/statlite/examples/api-automation/check-status.sh
+NOTIFIER='notify-telegram.sh'
 ```
 
-After saving the launcher, make it executable:
-
-```sh
-chmod 700 /home/statlite-alerts/check-health
-/home/statlite-alerts/check-health
-echo "Exit status: $?"
-```
-
-For a healthy target, expect exit status `0`, no Telegram message, and a state
-file containing `healthy`:
-
-```sh
-cat "$HOME/.local/state/statlite-alerts/my-app-health.state"
-```
-
-That is a successful silent baseline, not proof of Telegram delivery. Exit
-status `2` means the check could not be evaluated or the notifier failed;
-read its diagnostic before proceeding. A target already unhealthy may send
-an alert on this first run. Verify real delivery in the next step.
-
-Keep the config and state directory private and persistent, and always use
-the same scheduler user. Config, state and lock files use mode 600; private
-directories use mode 700. Never delete a lock file while runs may be active.
-Environment variables are also accepted, but are visible to sufficiently
-privileged local processes.
-
-## 5. Send your first notification
-
-A successful first healthy check sends nothing, so it does not verify your
-bot token, chat ID, or Telegram delivery. If you have a safe non-production
-target, test a complete alert and recovery before scheduling. Do not
-deliberately disrupt a production application to test notifications.
-
-If you have no safe test target, this step is optional. Check your bot, chat,
-target and launcher settings, then continue to step 6. Delivery remains
-unverified until a real alert arrives in Telegram; a successful healthy check
-does not validate the bot token or chat ID.
-
-1. With the test target healthy, run the launcher as `statlite-alerts`:
-   `/home/statlite-alerts/check-health`. This establishes the silent baseline.
-2. Temporarily make the test target report a known unhealthy value configured
-   in `UNHEALTHY_VALUES`, or stop its test metrics endpoint to cause a
-   collection failure. Wait for StatLite's next poll and confirm that its
-   status API reflects the failure, then run the launcher again.
-3. Confirm an ALERT appears in your Telegram chat with the expected label and
-   reason. Run the launcher once more while the condition is unchanged; it
-   should not send another alert.
-4. Restore the test target to health. Wait for a successful StatLite poll that
-   reports healthy application status, run the launcher, and confirm RECOVERY
-   appears in Telegram.
-
-If you perform this test and either message is missing, check the launcher's exit status and diagnostics
-and recheck the protected bot and chat settings before enabling a scheduler.
-A healthy baseline alone is not evidence of delivery.
-
-The text below illustrates an application-reported DOWN condition; the
-screenshot shows a collection failure instead.
-
-```text
-ALERT: my-app health on my VPS (pvrlabs-prod-01)
-Application health is DOWN.
-
-RECOVERY: my-app health on my VPS (pvrlabs-prod-01)
-Application health is UP.
-```
+Run the [shared delivery test](alerts.md#test-delivery) and confirm both
+messages arrive in your chat. Then [configure and schedule the checks](alerts.md#configure-the-checks).
+Existing launchers that call `notify-telegram.sh check-command` directly can
+continue using their existing settings and state. Keep `notify-common.sh`
+beside the notifier when upgrading.
 
 <img src="img/telegram-alert-recovery.webp" width="420" alt="Telegram chat showing a StatLite collection-failure alert followed by recovery with application health UP, labelled my-app health on my VPS (pvrlabs-prod-01).">
 
@@ -222,69 +104,6 @@ Example collection-failure alert followed by recovery, captured during a
 controlled test. Screenshot cropped for space. The server label is
 illustrative. Create your own bot;
 StatLite Example Bot is the bot used for this example.
-
-## 6. Enable automatic checks
-
-Choose one scheduler. In the `statlite-alerts` user's crontab (`crontab -e`):
-
-```cron
-PATH=/usr/local/bin:/usr/bin:/bin
-* * * * * /home/statlite-alerts/check-health
-```
-
-Cron error output needs a configured local mail/log destination. For systemd,
-install `/etc/systemd/system/statlite-health-alert.service`:
-
-```ini
-[Unit]
-Description=Check application health and notify Telegram
-After=network-online.target
-Wants=network-online.target
-
-[Service]
-Type=oneshot
-User=statlite-alerts
-Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/statlite-alerts/check-health
-UMask=0077
-```
-
-And `/etc/systemd/system/statlite-health-alert.timer`:
-
-```ini
-[Unit]
-Description=Check application health every minute
-
-[Timer]
-OnBootSec=1min
-OnUnitInactiveSec=1min
-
-[Install]
-WantedBy=timers.target
-```
-
-Enable the timer as an administrator:
-
-```sh
-sudo systemctl daemon-reload
-sudo systemctl enable --now statlite-health-alert.timer
-sudo journalctl -u statlite-health-alert.service
-```
-
-For cron, success means the command runs periodically and its output has a
-working mail or log destination. For systemd, inspect the next scheduled run
-and the most recent service result:
-
-```sh
-sudo systemctl list-timers statlite-health-alert.timer
-sudo systemctl show statlite-health-alert.service -p Result -p ExecMainStatus
-```
-
-After a completed successful run, expect `Result=success` and
-`ExecMainStatus=0`. An unchanged healthy target sends no new message. The timer
-waits at least one minute after a run finishes; systemd may coalesce timer
-wakeups, so it is not an exact wall-clock minute schedule. Keep scheduler
-errors visible so silent notification failures are noticed.
 
 ## Optional: send to a group chat
 
@@ -302,48 +121,12 @@ private chat.
 
 ## Message behavior and troubleshooting
 
-Unreported dependencies are omitted. When dependency health is available,
-the summary includes it, for example `Dependency health is DOWN`.
-
-`CHECK_NAME` identifies the application and server. The first line of check
-stdout supplies the reason, with its `OK:` or `ALERT:` prefix removed. The
-wrapper removes control characters and limits the detail to 1,000 characters
-and the entire message to 4,000. Check stderr is never sent. Use trusted checks
-whose stdout is a short, non-secret summary, not raw responses, stack traces,
-or credentials. The supplied checks follow this convention. UNKNOWN output
-is not sent to Telegram. Customize the label without including secrets.
-Telegram delivery uses plain text
+Telegram defaults to `ALERT_DETAIL=full` to preserve the first line of
+trusted check output. Set `ALERT_DETAIL=summary` in `health.env` to limit
+details, especially for shared chats. Review
+[notification detail and privacy](alerts.md#notification-detail). Telegram messages use plain text and are capped at 4,000
+characters. Delivery uses
 [sendMessage](https://core.telegram.org/bots/api#sendmessage).
 
-The health check reads `GET /api/v1/status`: recent collection failure counts
-as unhealthy, as do exact health values in `UNHEALTHY_VALUES`. Configure those
-values for your integration. API errors, stale polls, and missing or stale
-application health are UNKNOWN, which preserves the previous state and never
-sends recovery. See [health check details](README.md#how-the-checks-handle-missing-data).
-
-The wrapper exits 0 after a successful run (including unhealthy notification,
-unchanged state, or skipped overlapping run), and 2 for UNKNOWN or notifier
-failure. Review scheduler logs for these errors. Telegram rejection, HTTP
-failure, or timeout leaves state unchanged so the next run retries if the
-condition still differs from the saved state. No queue or outage history is
-stored. An outage that ends before successful delivery may go unreported.
-
-State replacement is atomic and `flock` serializes each check invocation.
-There is no exactly-once delivery guarantee: if Telegram accepts a message
-but its response is lost, or the process stops before saving state, a later
-run can send a duplicate. A failed local state write after sending also needs
-operator attention. Deleting state resets the baseline behavior.
-
-## Other checks and limits
-
-The helper can wrap any command with the same 0=healthy, 1=unhealthy,
-2=UNKNOWN convention, including the existing HTTP 5xx and sustained CPU checks.
-Every target/condition/chat combination needs its own `STATE_FILE` and useful
-`CHECK_NAME`; sharing state can hide transitions. Use a separate protected
-config and launcher for each scheduled check. Unexpected check exit codes are
-also UNKNOWN. Dependencies and permissions must be configured before use.
-
-If the monitoring host is offline, it cannot run checks or deliver Telegram
-alerts. Use independent uptime monitoring when that failure must be detected.
-This recipe only observes scheduled samples, so short outages between runs can
-be missed. It does not add generic rules or independent uptime monitoring.
+Review your integration's health strings before forwarding them. Use the
+[shared guide](alerts.md) for check semantics, retries and troubleshooting.

@@ -37,7 +37,7 @@
 - [Reading the dashboard](dashboard.md)
 - [Metric vocabulary](metrics.md)
 - [External API v1](api.md)
-- [Telegram application health alerts](../examples/api-automation/telegram.md)
+- [Scheduled alerts](../examples/api-automation/alerts.md) with [ntfy](../examples/api-automation/ntfy.md) or [Telegram](../examples/api-automation/telegram.md)
 - [Deprecations and compatibility](deprecations.md)
 - [Monitoring on resource-constrained servers](low-resource-monitoring.md)
 - [Monitoring options and tradeoffs](monitoring-options.md)
