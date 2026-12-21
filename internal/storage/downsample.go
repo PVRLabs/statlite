@@ -54,14 +54,12 @@ func AggregateSeries(series *Series, bucketDuration time.Duration) *Series {
 	}
 	out.Points = make([]SeriesPoint, 0, capacity)
 	acc := newBucketAccumulator(first)
-	acc.bucket = bucketDuration
 	acc.add(series.Points[0])
 	for _, point := range series.Points[1:] {
 		start := bucketStart(point.Timestamp)
 		if !acc.start.Equal(start) {
 			out.Points = append(out.Points, acc.point())
 			acc = newBucketAccumulator(start)
-			acc.bucket = bucketDuration
 		}
 		acc.add(point)
 	}
@@ -79,8 +77,7 @@ func clockBucketStart(timestamp time.Time, bucketDur time.Duration) time.Time {
 }
 
 type bucketAccumulator struct {
-	start  time.Time
-	bucket time.Duration
+	start time.Time
 	// Identity is retained only while every sample in this bucket agrees.
 	identitySet  bool
 	pollIDCommon bool
@@ -121,11 +118,15 @@ func (a *bucketAccumulator) add(point SeriesPoint) {
 		}
 	}
 
-	if a.bucket > 0 {
-		a.requestsExtended = a.requestsExtended || point.baselines.requests.extended(a.start, a.bucket)
-		a.errorsExtended = a.errorsExtended || point.baselines.errors.extended(a.start, a.bucket)
-		if point.AverageLatencySeconds != nil {
-			a.latencyExtended = a.latencyExtended || point.baselines.requests.extended(a.start, a.bucket)
+	// Gaps contained within the bucket still contribute a complete delta.
+	if point.RequestsExtended || point.ErrorsExtended {
+		elapsed := point.Timestamp.Sub(a.start)
+		if point.RequestsExtended && time.Duration(point.requestsSpan)*time.Millisecond > elapsed {
+			a.requestsExtended = true
+			a.latencyExtended = a.latencyExtended || point.LatencyExtended
+		}
+		if point.ErrorsExtended && time.Duration(point.errorsSpan)*time.Millisecond > elapsed {
+			a.errorsExtended = true
 		}
 	}
 	addSum(&a.requestsSum, &a.requestsN, point.Requests)

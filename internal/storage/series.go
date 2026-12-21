@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -127,7 +128,6 @@ func seriesForPolls(ctx context.Context, db seriesQuerier, targetName string, st
 
 func readSeriesPoints(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, ids []int64, retentionCutoff time.Time, visit func(SeriesPoint)) error {
 	previous := make(map[string]counterValue, len(seriesCounterKeys))
-	var prevPoint pollRef
 	return readSeriesPolls(ctx, db, targetName, start, end, ids, false, func(poll pollSamples) error {
 		for _, key := range seriesCounterKeys {
 			if poll.samples[key].kind != collector.MetricKindCounter {
@@ -145,8 +145,7 @@ func readSeriesPoints(ctx context.Context, db seriesQuerier, targetName string, 
 			}
 		}
 		// Also records this poll's counters, even when no baseline was found.
-		if point, include := buildSeriesPointAfter(&poll, previous, start, prevPoint); include {
-			prevPoint = pollRef{pollID: point.PollID, timestamp: point.Timestamp, hasPrev: true}
+		if point, include := buildSeriesPoint(&poll, previous, start); include {
 			visit(point)
 		}
 		return nil
@@ -244,12 +243,7 @@ ORDER BY ` + order
 
 // appendPoll consumes and updates previous in poll order.
 func (series *Series) appendPoll(poll pollSamples, previous map[string]counterValue) {
-	var prev pollRef
-	if n := len(series.Points); n > 0 {
-		last := series.Points[n-1]
-		prev = pollRef{pollID: last.PollID, timestamp: last.Timestamp, hasPrev: true}
-	}
-	if point, include := buildSeriesPointAfter(&poll, previous, series.Start, prev); include {
+	if point, include := buildSeriesPoint(&poll, previous, series.Start); include {
 		series.Points = append(series.Points, point)
 	}
 }
@@ -364,42 +358,34 @@ type counterValue struct {
 	value     float64
 }
 
-type pollRef struct {
-	pollID    int64
-	timestamp time.Time
-	hasPrev   bool
+func baselineSpan(prev counterValue, at time.Time) uint32 {
+	if prev.timestamp.IsZero() || !at.After(prev.timestamp) {
+		return 0
+	}
+	return uint32(min(at.Sub(prev.timestamp).Milliseconds(), math.MaxUint32))
 }
 
-func (b *counterBaseline) record(prev counterValue, prevPoint pollRef) bool {
-	if b.earliest.IsZero() || prev.timestamp.Before(b.earliest) {
-		b.earliest = prev.timestamp
+// markExtended uses the configured poll interval because chart buckets can
+// combine many polls. The 1.5× threshold allows for jitter. Delayed polls
+// and changes to the configured interval can also flag historical points.
+func (p *SeriesPoint) markExtended(interval time.Duration) {
+	if interval <= 0 || interval >= math.MaxUint32*time.Millisecond {
+		return
 	}
-	skipped := prevPoint.hasPrev && prev.pollID != prevPoint.pollID && prev.timestamp.Before(prevPoint.timestamp)
-	if skipped && (b.skipped.IsZero() || prev.timestamp.Before(b.skipped)) {
-		b.skipped = prev.timestamp
-	}
-	return skipped
-}
-
-func (b counterBaseline) extended(bucketStart time.Time, bucket time.Duration) bool {
-	if !b.earliest.IsZero() && b.earliest.Before(bucketStart.Add(-bucket)) {
-		return true
-	}
-	return !b.skipped.IsZero() && b.skipped.Before(bucketStart)
+	limit := interval + interval/2
+	p.RequestsExtended = time.Duration(p.requestsSpan)*time.Millisecond > limit
+	p.ErrorsExtended = time.Duration(p.errorsSpan)*time.Millisecond > limit
+	p.LatencyExtended = p.RequestsExtended && p.AverageLatencySeconds != nil
 }
 
 func clearPointIntervalMetadata(point *SeriesPoint) {
 	point.RequestsExtended = false
 	point.ErrorsExtended = false
 	point.LatencyExtended = false
-	point.baselines = counterBaselines{}
+	point.requestsSpan, point.errorsSpan = 0, 0
 }
 
 func buildSeriesPoint(poll *pollSamples, previous map[string]counterValue, start time.Time) (SeriesPoint, bool) {
-	return buildSeriesPointAfter(poll, previous, start, pollRef{})
-}
-
-func buildSeriesPointAfter(poll *pollSamples, previous map[string]counterValue, start time.Time, prevPoint pollRef) (SeriesPoint, bool) {
 	point := SeriesPoint{
 		PollID:    poll.pollID,
 		Timestamp: poll.timestamp,
@@ -413,7 +399,7 @@ func buildSeriesPointAfter(poll *pollSamples, previous map[string]counterValue, 
 	point.HTTP4xx = counterDelta(poll, previous, "http_4xx_total")
 	point.HTTP5xx = counterDelta(poll, previous, "http_5xx_total")
 	if requestDelta != nil {
-		point.RequestsExtended = point.baselines.requests.record(previous["http_requests_total"], prevPoint)
+		point.requestsSpan = baselineSpan(previous["http_requests_total"], poll.timestamp)
 	}
 	for _, item := range []struct {
 		key   string
@@ -423,8 +409,8 @@ func buildSeriesPointAfter(poll *pollSamples, previous map[string]counterValue, 
 		{"http_4xx_total", point.HTTP4xx},
 		{"http_5xx_total", point.HTTP5xx},
 	} {
-		if item.delta != nil && point.baselines.errors.record(previous[item.key], prevPoint) {
-			point.ErrorsExtended = true
+		if item.delta != nil {
+			point.errorsSpan = max(point.errorsSpan, baselineSpan(previous[item.key], poll.timestamp))
 		}
 	}
 	point.publicCoverage = publicCounterCoverage{
@@ -435,7 +421,6 @@ func buildSeriesPointAfter(poll *pollSamples, previous map[string]counterValue, 
 		matchingCounterBaseline(previous, "http_requests_total", "http_request_time_total_seconds") {
 		value := *requestTimeDelta / *requestDelta
 		point.AverageLatencySeconds = &value
-		point.LatencyExtended = point.RequestsExtended
 	}
 	point.HeapUsedBytes = runtimeMemoryValue(poll)
 	point.ProcessCPUUsage = gaugeValue(poll, "process_cpu_usage")

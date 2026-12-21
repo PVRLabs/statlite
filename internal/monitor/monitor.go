@@ -309,6 +309,7 @@ func (m *Monitor) Series(ctx context.Context, start, end time.Time) (*storage.Se
 }
 
 func (m *Monitor) DashboardSeries(ctx context.Context, start, end time.Time, query storage.DashboardQuery) (*storage.Series, error) {
+	query.PollInterval = m.interval
 	return m.store.DashboardSeries(ctx, m.targetName, start, end, query)
 }
 

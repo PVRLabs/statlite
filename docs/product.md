@@ -372,6 +372,13 @@ from the previous point to the current one. The first point shows only its
 timestamp. If a poll omitted a counter, its delta may cover a longer period
 than the chart interval.
 
+The dashboard flags request and error deltas that span more than 1.5 times
+the current polling interval. Latency shares the request flag when an
+average is available. In an aggregated bucket, the hint appears only if
+the flagged delta starts before the displayed bucket start. These hints
+are advisory. Delays, sampling and changes in polling frequency can also
+produce longer spans.
+
 The dashboard is intentionally simple, local-first, and collector-neutral.
 
 The 7-day, 30-day, and 90-day charts normally sample the first and last polls

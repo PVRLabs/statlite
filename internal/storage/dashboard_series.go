@@ -20,9 +20,10 @@ const dashboardPollLimit = PublicMetricsPollLimit
 
 // DashboardQuery carries the settings applied before chart aggregation.
 type DashboardQuery struct {
-	Bucket  time.Duration
-	CPUUnit string
-	Clamped bool // Start is the retention cutoff.
+	Bucket       time.Duration
+	PollInterval time.Duration
+	CPUUnit      string
+	Clamped      bool // Start is the retention cutoff.
 }
 
 // DashboardSeries returns chart points with native latest values. Long ranges
@@ -42,6 +43,9 @@ func (s *Store) DashboardSeries(ctx context.Context, targetName string, start, e
 }
 
 func (q DashboardQuery) prepare(series *Series) {
+	for i := range series.Points {
+		series.Points[i].markExtended(q.PollInterval)
+	}
 	if q.CPUUnit != "" {
 		ConfigureDashboardCPU(series, q.CPUUnit)
 	}
@@ -191,7 +195,6 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 				series.Points = append(series.Points, acc.point())
 			}
 			acc = newBucketAccumulator(bucket)
-			acc.bucket = query.Bucket
 		}
 		acc.add(point)
 	}
@@ -206,6 +209,7 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 			}
 			series.LatestPoint = &latest
 		}
+		point.markExtended(query.PollInterval)
 		latest = point
 		clearPointIntervalMetadata(&latest)
 		if acc == nil {
