@@ -55,7 +55,14 @@ test("extended intervals append a tooltip suffix only for the matching chart and
     for (const [name, field] of [["requests", "requests_extended"], ["errors", "errors_extended"], ["latency", "latency_extended"]]) {
       const chart = dashboard.state.charts[name];
       chart.$series = { points: [{ timestamp: "2026-12-18T14:00:00Z" }, { timestamp: "2026-12-18T14:02:00Z", [field]: true }] };
-      assert.match(chart.options.plugins.tooltip.callbacks.title([{ chart, dataIndex: 1 }]), / \(extended interval\)$/);
+      const { title, afterBody } = chart.options.plugins.tooltip.callbacks;
+      const items = [{ chart, dataIndex: 1 }];
+      assert.match(title(items), / \(extended interval\)$/);
+      assert.deepEqual(afterBody(items), ["Values may include activity", "from before the displayed interval."]);
+      chart.$series.points[0][field] = true;
+      const first = [{ chart, dataIndex: 0 }];
+      assert.match(title(first), /^Observed /);
+      assert.deepEqual(afterBody(first), []);
     }
   } finally {
     [global.document, global.Chart] = [originalDocument, originalChart];

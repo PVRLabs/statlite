@@ -164,7 +164,11 @@ function chartOptions(extendedField) {
     plugins: {
       legend: { display: true, labels: { boxWidth: 32, boxHeight: 8, usePointStyle: true, pointStyle: "line", color: palette.text } },
       tooltip: { callbacks: {
-        ...(extendedField ? { title: ([item] = []) => intervalTitle(item?.chart?.$series, item?.dataIndex, extendedField) } : {}),
+        ...(extendedField ? {
+          title: ([item] = []) => intervalTitle(item?.chart?.$series, item?.dataIndex, extendedField),
+          afterBody: ([item] = []) => tooltipInterval(item?.chart?.$series, item?.dataIndex, extendedField).extended
+            ? ["Values may include activity", "from before the displayed interval."] : []
+        } : {}),
         label: (ctx) => ctx.dataset.label + ": " + formatValue(ctx.parsed.y, ctx.dataset.unit)
       } }
     },
@@ -736,18 +740,25 @@ function renderSelectedTarget(selected, selectedSummary, integration) {
 }
 
 function intervalTitle(series, index, extendedField) {
+  return formatIntervalTitle(tooltipInterval(series, index, extendedField));
+}
+
+function tooltipInterval(series, index, extendedField) {
   const point = series?.points?.[index];
-  if (typeof point?.timestamp !== "string") return "";
+  if (typeof point?.timestamp !== "string") return {};
   const time = Date.parse(point.timestamp);
-  if (!Number.isFinite(time)) return "";
+  if (!Number.isFinite(time)) return {};
   const width = series.bucket_ms;
-  const observed = () => "Observed " + formatDateTime(point.timestamp);
-  if (width != null && (!Number.isSafeInteger(width) || width < 0)) return observed();
+  if (width != null && (!Number.isSafeInteger(width) || width < 0)) return { observed: point.timestamp };
   // A clipped first bucket still ends on the original UTC grid.
   const start = width ? time : Date.parse(series.points[index - 1]?.timestamp);
   const end = width ? Math.min((Math.floor(time / width) + 1) * width, Date.parse(series.end)) : time;
-  if (!(start < end)) return observed();
+  if (!(start < end)) return { observed: point.timestamp };
+  return { start, end, width, extended: extendedField && point[extendedField] };
+}
 
+function formatIntervalTitle({ start, end, width, extended, observed }) {
+  if (start == null) return observed ? "Observed " + formatDateTime(observed) : "";
   const from = new Date(start);
   const to = new Date(end);
   const options = { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" };
@@ -766,7 +777,7 @@ function intervalTitle(series, index, extendedField) {
     const formatter = new Intl.DateTimeFormat([], options);
     range = formatter.formatRange?.(from, to) ?? formatter.format(from) + " – " + formatter.format(to);
   }
-  return extendedField && point[extendedField] ? range + " (extended interval)" : range;
+  return extended ? range + " (extended interval)" : range;
 }
 
 function renderSeries(series) {

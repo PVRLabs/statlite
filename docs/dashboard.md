@@ -58,6 +58,11 @@ gap, the next reading can include all the activity since the earlier reading.
 StatLite assigns that increase to the later poll or its bucket without
 spreading it across the gap.
 
+An **extended interval** in a chart tooltip means the value may include
+activity from before the displayed interval. This can happen after incomplete
+polls; delayed polls or changes to the configured polling interval can also
+affect the indication.
+
 A detected application restart or a drop in a counter breaks the comparison.
 The first reading after the break establishes a new baseline. Traffic between
 the last reading before the break and the new baseline may be missing from

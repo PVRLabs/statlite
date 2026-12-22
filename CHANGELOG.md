@@ -4,6 +4,13 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
+## v0.11.2 (2026-12-22)
+
+- Indicate extended measurement intervals in HTTP chart tooltips when gaps in
+  counter observations span multiple polling intervals.
+- Add ntfy notifications and shared scheduled alert examples for the API
+  automation scripts, alongside the existing Telegram example.
+
 ## v0.11.1 (2026-12-18)
 
 - Add an optional `server` selector for Caddy targets that share a hostname.
