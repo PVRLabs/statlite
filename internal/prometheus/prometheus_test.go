@@ -31,6 +31,7 @@ func TestParseTextAndOpenMetrics(t *testing.T) {
 		samples int
 	}{
 		{"text", TextFormat, "# HELP requests total\nrequests_total{method=\"get\\nline\"} +Inf 123\n", 1},
+		{"text EOF comment", TextFormat, "first 1\n# EOF\nsecond 2\n", 2},
 		{"openmetrics timestamps", OpenMetricsFormat, "request_seconds_bucket{le=\"1\"} 2 1520879607.123 # {trace_id=\"abc\"} 0.2 1520879607.789\n# EOF\n", 1},
 		{"openmetrics optional final LF", OpenMetricsFormat, "metric 1\n# EOF", 1},
 	}
@@ -57,6 +58,7 @@ func TestParseMetadataWithoutSamples(t *testing.T) {
 		{"#\tHELP\trequests_total\tRequest count\n", TextFormat, true},
 		{"# TYPE\trequests_total\tcounter\n", TextFormat, true},
 		{"# UNIT\trequest_duration_seconds\tseconds\n# EOF\n", OpenMetricsFormat, true},
+		{"# UNIT\trequest_duration_seconds\tseconds\n", TextFormat, false},
 		{"# comment mentioning TYPE\n", TextFormat, false},
 		{"# EOF\n", OpenMetricsFormat, false},
 	} {
