@@ -255,13 +255,13 @@ func Parse(r io.Reader, format Format, limits Limits, handler Handler) (Stats, e
 		if sawEOF {
 			return stats, failure(FailureMalformed, 0, "exposition contains data after # EOF", nil)
 		}
-		if line == "# EOF" {
+		if format == OpenMetricsFormat && line == "# EOF" {
 			sawEOF = true
 			continue
 		}
 		if strings.HasPrefix(line, "#") {
 			for directive := range strings.FieldsSeq(line[1:]) {
-				if directive == "HELP" || directive == "TYPE" || directive == "UNIT" {
+				if directive == "HELP" || directive == "TYPE" || (format == OpenMetricsFormat && directive == "UNIT") {
 					stats.HasMetadata = true
 				}
 				break
