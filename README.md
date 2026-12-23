@@ -8,10 +8,11 @@
 [![License](https://img.shields.io/github/license/PVRLabs/statlite)](LICENSE)
 [![Go](https://img.shields.io/github/go-mod/go-version/PVRLabs/statlite?label=Go&logo=go&logoColor=white)](go.mod)
 
-StatLite provides lightweight, self-hosted monitoring for Spring Boot and other applications running on VPSs and small servers.
-One Go binary polls Spring Boot Actuator
-and other supported metrics endpoints, stores metrics locally in SQLite, and
-provides built-in historical charts without requiring Prometheus or Grafana.
+StatLite provides lightweight, self-hosted monitoring for Spring Boot, Node.js,
+Python, PHP, and Rust applications running on VPSs and small servers.
+One Go binary polls supported metrics endpoints, stores metrics locally in
+SQLite, and provides built-in historical charts without requiring Prometheus
+or Grafana.
 
 🌐 [Website](https://pvrlabs.xyz/statlite) · 👀 [Interactive demo](https://pvrlabs.xyz/statlite/demo.html)
 
@@ -20,9 +21,10 @@ provides built-in historical charts without requiring Prometheus or Grafana.
   <br><sub>Main application dashboard for the Spring target.</sub>
 </p>
 
-Beyond Spring Boot, native coverage extends to Quarkus and Micronaut, selected
-Python, Node.js, PHP, and Rust frameworks, and HTTP traffic through Caddy and
-Traefik.
+StatLite supports Spring Boot Actuator, native integrations for selected
+Node.js, Python, PHP, and Rust frameworks, and HTTP traffic monitoring through
+Caddy and Traefik. See the [supported integrations matrix](docs/integrations.md#support-matrix).
+
 [StatLite Metrics v1](docs/statlite-metrics-v1.md) is a fully supported alternative
 for applications that expose their own metrics endpoint.
 It collects traffic, latency, CPU, memory, optional application health, and
