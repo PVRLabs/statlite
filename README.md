@@ -189,9 +189,7 @@ and the [integration index](docs/integrate/) for available recipes.
 
 ## Contributors
 
-Thanks to everyone who has contributed to StatLite!
-
-[View all contributors](https://github.com/PVRLabs/statlite/graphs/contributors).
+Thanks to everyone who has contributed to StatLite! [View all contributors](https://github.com/PVRLabs/statlite/graphs/contributors).
 
 ## License
 
