@@ -187,6 +187,12 @@ and the [integration index](docs/integrate/) for available recipes.
 - [External API v1](docs/api.md)
 - [Documentation index](docs/README.md)
 
+## Contributors
+
+Thanks to everyone who has contributed to StatLite!
+
+[View all contributors](https://github.com/PVRLabs/statlite/graphs/contributors).
+
 ## License
 
 MIT
