@@ -151,24 +151,13 @@ test("range selection synchronizes visual and accessible state", () => {
   }
 });
 
-test("hidden dashboards skip periodic refresh work", () => {
-  const originalDocument = global.document;
-  global.document = { hidden: true };
-
-  try {
-    assert.equal(dashboard.refreshWhenVisible(), undefined);
-  } finally {
-    global.document = originalDocument;
-  }
-});
-
-test("startup refresh retries quickly until a successful poll and usable series appear", () => {
+test("startup refresh retries quickly until a successful poll and a usable point appears", () => {
   dashboard.state.target = "alpha";
   const successful = { selected_target: { name: "alpha" }, monitor: { last_successful_poll_at: "2026-08-18T12:00:00Z" } };
 
-  assert.equal(dashboard.nextRefreshDelay({ selected_target: { name: "alpha" }, monitor: {} }, { points: [] }, 1001), 1500);
-  assert.equal(dashboard.nextRefreshDelay(successful, { points: [] }, 1001), 1500);
-  assert.equal(dashboard.nextRefreshDelay(successful, { points: [{ requests: 1 }] }, 1001), 30000);
+  assert.equal(dashboard.nextRefreshDelay({ selected_target: { name: "alpha" }, monitor: {} }, 1001), 1500);
+  assert.equal(dashboard.nextRefreshDelay(successful, 1001), 1500);
+  assert.equal(dashboard.nextRefreshDelay({ ...successful, latest_point: { requests: 1 } }, 1001), 30000);
 });
 
 test("process gauges do not end fast refresh for an HTTP counter baseline", () => {
@@ -180,63 +169,43 @@ test("process gauges do not end fast refresh for an HTTP counter baseline", () =
       { key: "process_cpu_usage", kind: "gauge", value: 0.1 }
     ] } }
   };
-  const baseline = { points: [{ requests: null, process_cpu_usage: 0.1 }] };
-  const delta = { points: [{ requests: 2, process_cpu_usage: 0.1 }] };
-
-  assert.equal(dashboard.hasUsableSeries(summary, baseline), false);
-  assert.equal(dashboard.nextRefreshDelay(summary, baseline, 1001), 1500);
-  assert.equal(dashboard.hasUsableSeries(summary, delta), true);
-  assert.equal(dashboard.nextRefreshDelay(summary, delta, 1001), 30000);
+  summary.latest_point = { requests: null, process_cpu_usage: 0.1 };
+  assert.equal(dashboard.nextRefreshDelay(summary, 1001), 1500);
+  summary.latest_point.requests = 2;
+  assert.equal(dashboard.nextRefreshDelay(summary, 1001), 30000);
 });
 
-test("latest raw point determines readiness when aggregated points omit run identity", () => {
+test("counter readiness requires a point from the current application run", () => {
   const summary = {
-    selected_target: { name: "alpha" },
     monitor: { last_successful_poll_at: "2026-08-18T12:00:00Z" },
-    latest: {
-      app_run_id: 2,
-      result: { samples: [
-        { key: "http_requests_total", kind: "counter", value: 10 },
-        { key: "process_cpu_usage", kind: "gauge", value: 0.1 }
-      ] }
-    }
+    latest: { app_run_id: 2, result: { samples: [{ key: "http_requests_total", kind: "counter" }] } },
+    latest_point: { app_run_id: 1, requests: 3 }
   };
-  const aggregatedPoints = [{ requests: 5, process_cpu_usage: 0.1 }];
-  const baseline = {
-    points: aggregatedPoints,
-    latest_point: { app_run_id: 2, requests: null, process_cpu_usage: 0.1 }
-  };
-  const followUp = {
-    points: aggregatedPoints,
-    latest_point: { app_run_id: 2, requests: 3, process_cpu_usage: 0.1 }
-  };
-
-  assert.equal(dashboard.hasUsableSeries(summary, baseline), false);
-  assert.equal(dashboard.nextRefreshDelay(summary, baseline, 1001), 1500);
-  assert.equal(dashboard.hasUsableSeries(summary, followUp), true);
-  assert.equal(dashboard.nextRefreshDelay(summary, followUp, 1001), 30000);
+  assert.equal(dashboard.nextRefreshDelay(summary, 1001), 1500);
+  summary.latest_point.app_run_id = 2;
+  assert.equal(dashboard.nextRefreshDelay(summary, 1001), 30000);
 });
 
-test("gauge-only targets are ready when their series appears", () => {
-  const summary = { latest: { result: { samples: [
-    { key: "process_cpu_usage", kind: "gauge", value: 0.1 }
-  ] } } };
-
-  assert.equal(dashboard.hasUsableSeries(summary, { points: [{ process_cpu_usage: 0.1 }] }), true);
+test("gauge-only targets are ready when their latest point appears", () => {
+  const summary = {
+    monitor: { last_successful_poll_at: "2026-08-18T12:00:00Z" },
+    latest_point: { process_cpu_usage: 0.1 }
+  };
+  assert.equal(dashboard.nextRefreshDelay(summary, 1001), 30000);
 });
 
 test("startup refresh falls back to the normal cadence after its bounded window", () => {
   dashboard.state.target = "alpha";
   dashboard.state.startupRefreshStartedAtByTarget.alpha = 1000;
 
-  assert.equal(dashboard.nextRefreshDelay({ selected_target: { name: "alpha" }, monitor: {} }, { points: [] }, 11000), 30000);
+  assert.equal(dashboard.nextRefreshDelay({ selected_target: { name: "alpha" }, monitor: {} }, 11000), 30000);
 });
 
 test("a newly selected target gets its own startup retry window", () => {
   dashboard.state.target = "beta";
   dashboard.state.startupRefreshStartedAtByTarget.alpha = 1000;
 
-  assert.equal(dashboard.nextRefreshDelay({ selected_target: { name: "beta" }, monitor: {} }, { points: [] }, 11000), 1500);
+  assert.equal(dashboard.nextRefreshDelay({ selected_target: { name: "beta" }, monitor: {} }, 11000), 1500);
 });
 
 test("detectCapabilities keeps sparse memory but requires a valid disk pair", () => {
@@ -842,8 +811,12 @@ test("stale refresh responses cannot replace the current target", async () => {
   const originalAbortController = global.AbortController;
   const originalWindow = global.window;
   const pending = [];
+  let browserURL;
   global.document = dashboardDocument();
-  global.window = { location: { search: "", pathname: "/" }, history: { replaceState() {} } };
+  global.window = {
+    location: { search: "?extra=keep", pathname: "/" },
+    history: { replaceState(_, title, url) { browserURL = url; } }
+  };
   global.fetch = (path, options) => new Promise((resolve) => pending.push({ path, resolve, signal: options.signal }));
   global.AbortController = class {
     constructor() { this.signal = { aborted: false }; }
@@ -870,6 +843,8 @@ test("stale refresh responses cannot replace the current target", async () => {
     resolveCurrent(pending.slice(0, 2), "alpha");
     await new Promise(setImmediate);
     const oldHistory = pending[2];
+    assert.equal(browserURL, "/?extra=keep&target=alpha&range=1h");
+    assert.doesNotMatch(oldHistory.path, /extra=/);
     assert.match(oldHistory.path, /series.*target=alpha&range=1h/);
     dashboard.state.target = "beta";
     dashboard.state.range = "7d";
@@ -1176,7 +1151,7 @@ test("all history ranges refresh at their cadence while current data updates eve
   await new Promise(setImmediate);
   assert.deepEqual([polls, history], counts);
   document.hidden = false;
-  await dashboard.refreshWhenVisible();
+  await dashboard.refresh();
   assert.deepEqual([polls, history], counts.map(count => count + 1));
 });
 

@@ -20,7 +20,13 @@ const state = {
 };
 
 const NORMAL_REFRESH_INTERVAL = 30000;
-const HISTORY_INTERVALS = { "1h": 30000, "24h": 30000, "7d": 60000, "30d": 120000, "90d": 300000 };
+const RANGES = {
+  "1h": { refreshMs: 30000 },
+  "24h": { refreshMs: 30000, bucket: "5 min" },
+  "7d": { refreshMs: 60000, bucket: "30 min", showDate: true },
+  "30d": { refreshMs: 120000, bucket: "2h", showDate: true },
+  "90d": { refreshMs: 300000, bucket: "6h", showDate: true }
+};
 const STARTUP_REFRESH_INTERVAL = 1500;
 const STARTUP_REFRESH_WINDOW = 10000;
 
@@ -289,9 +295,7 @@ async function refresh(includeAttention = true, forceHistory = true) {
       void refreshAttention(state.target);
     }
   }
-  const latestPoint = summary?.latest_point;
-  const delay = nextRefreshDelay(summary, latestPoint ? { points: [latestPoint] } : null);
-  scheduleNextRefresh(delay);
+  scheduleNextRefresh(nextRefreshDelay(summary));
   if (!document.hidden && (forceHistory || startedAt >= state.historyDue)) {
     await refreshHistory(startedAt);
   }
@@ -306,7 +310,7 @@ async function refreshHistory(startedAt) {
   if (state.historyRequest?.query === query) return;
   const request = { query, controller: createRequestController() };
   state.historyRequest = request;
-  state.historyDue = startedAt + HISTORY_INTERVALS[state.range];
+  state.historyDue = startedAt + RANGES[state.range].refreshMs;
   const isCurrent = () => state.historyRequest === request && selectedQuery() === query;
   try {
     const series = await fetchJSON("/api/series" + query, request.controller?.signal);
@@ -407,63 +411,53 @@ function renderAttention(target, result) {
   document.getElementById("attention-strip").hidden = false;
 }
 
-function nextRefreshDelay(summary, series, now = Date.now()) {
-  const target = (summary && summary.selected_target && summary.selected_target.name) || state.target || "";
+function nextRefreshDelay(summary, now = Date.now()) {
+  const target = summary?.selected_target?.name || state.target;
   let startedAt = state.startupRefreshStartedAtByTarget[target];
   if (startedAt == null) {
     startedAt = now;
     state.startupRefreshStartedAtByTarget[target] = startedAt;
   }
-  const successfulPoll = summary && summary.monitor && summary.monitor.last_successful_poll_at;
-  if (!successfulPoll || !hasUsableSeries(summary, series)) {
+  if (!summary?.monitor?.last_successful_poll_at || !hasUsablePoint(summary)) {
     const remaining = STARTUP_REFRESH_WINDOW - (now - startedAt);
     if (remaining > 0) return Math.min(STARTUP_REFRESH_INTERVAL, remaining);
   }
   return NORMAL_REFRESH_INTERVAL;
 }
 
-function hasUsableSeries(summary, series) {
-  const points = (series && series.points) || [];
-  const latest = (summary && summary.latest) || {};
-  const samples = ((latest.result || {}).samples) || [];
+function hasUsablePoint(summary) {
+  const point = summary.latest_point;
+  if (!point) return false;
+  const samples = summary.latest?.result?.samples || [];
   const expectsCounterSeries = samples.some((sample) => sample.kind === "counter" && [
     "http_requests_total",
     "http_404_total",
     "http_4xx_total",
     "http_5xx_total"
   ].includes(sample.key));
+  const capabilities = detectCapabilities([point]);
   if (expectsCounterSeries) {
-    const latestAppRunID = latest.app_run_id == null ? null : latest.app_run_id;
-    const readinessPoints = series && series.latest_point ? [series.latest_point] : points;
-    const currentRunPoints = readinessPoints.filter((point) => {
-      const pointAppRunID = point.app_run_id == null ? null : point.app_run_id;
-      return pointAppRunID === latestAppRunID;
-    });
-    return detectCapabilities(currentRunPoints).application;
+    return (point.app_run_id ?? null) === (summary.latest?.app_run_id ?? null) && capabilities.application;
   }
-  const capabilities = detectCapabilities(points);
   return capabilities.application || capabilities.process || capabilities.host;
 }
 
 function scheduleNextRefresh(delay) {
   state.refreshTimer = setTimeout(() => {
     state.refreshTimer = null;
-    refreshWhenVisible(delay === NORMAL_REFRESH_INTERVAL, delay < NORMAL_REFRESH_INTERVAL);
+    refresh(delay === NORMAL_REFRESH_INTERVAL, delay < NORMAL_REFRESH_INTERVAL);
   }, delay);
 }
 
-function selectedQuery() {
-  const params = new URLSearchParams();
+function selectedQuery(search = "") {
+  const params = new URLSearchParams(search);
   if (state.target) params.set("target", state.target);
   params.set("range", state.range);
   return "?" + params.toString();
 }
 
 function updateURL() {
-  const params = new URLSearchParams(window.location.search);
-  if (state.target) params.set("target", state.target);
-  params.set("range", state.range);
-  const next = window.location.pathname + "?" + params.toString();
+  const next = window.location.pathname + selectedQuery(window.location.search);
   if (next !== window.location.pathname + window.location.search) {
     window.history.replaceState(null, "", next);
   }
@@ -546,16 +540,13 @@ function targetPresentation(target) {
   const springHealthUnknown = targetType === "spring" && reportingState === "Reporting" && !rawHealth &&
     (result.events || []).some((event) => event.type === "health_fetch_failed");
 
-  let label = reportingState === "Reporting" ? "UP" : reportingState === "Unavailable" ? "DOWN" : reportingState;
-  let tone = reportingState === "Reporting" ? "ok" : reportingState === "Unavailable" ? "bad" : "warn";
+  let label = reportingState;
+  let tone = "warn";
   let healthDetail = "";
   if (currentFailure) {
     label = "DOWN";
     tone = "bad";
-  } else if (normalizedHealth === "UP") {
-    label = "UP";
-    tone = "ok";
-  } else if (normalizedHealth === "OK") {
+  } else if (normalizedHealth === "UP" || normalizedHealth === "OK") {
     label = "UP";
     tone = "ok";
   } else if (["DOWN", "ERROR", "OUT_OF_SERVICE"].includes(normalizedHealth)) {
@@ -568,6 +559,9 @@ function targetPresentation(target) {
   } else if (springHealthUnknown) {
     label = "Health unknown";
     tone = "neutral";
+  } else if (reportingState === "Reporting") {
+    label = "UP";
+    tone = "ok";
   }
 
   const collectionExplanation = collectionExplanations.get(targetType);
@@ -588,7 +582,7 @@ function targetPresentation(target) {
     tone,
     statusExplanation,
     accessibleLabel: statusDescription + "; reporting status: " + reportingState,
-    selectorSuffix: presentationSymbol(tone) + " " + label + (healthDetail && label === "Unhealthy" ? " (" + healthDetail + ")" : ""),
+    selectorSuffix: presentationSymbol(tone) + " " + label + (healthDetail ? " (" + healthDetail + ")" : ""),
     reportingState,
     reporting: reportingState === "Reporting",
     authoritativeHealth: rawHealth !== "",
@@ -786,8 +780,7 @@ function renderSeries(series) {
   }
   const points = series.points || [];
   const settings = document.getElementById("dashboard")?.dataset;
-  const bucketIntervals = { "24h": "5 min", "7d": "30 min", "30d": "2h", "90d": "6h" };
-  const bucketInterval = settings?.rawSeries === "true" ? null : bucketIntervals[state.range];
+  const bucketInterval = settings?.rawSeries === "true" ? null : RANGES[state.range].bucket;
   const pollingInterval = settings?.pollingInterval;
   const configuredInterval = pollingInterval ? " (" + pollingInterval + " configured interval)" : "";
   const countInterval = bucketInterval
@@ -1149,7 +1142,7 @@ function formatDateTime(value) {
 
 function formatTicks(points) {
   if (!points.length) return [];
-  const options = ["7d", "30d", "90d"].includes(state.range)
+  const options = RANGES[state.range].showDate
     ? { month: "short", day: "2-digit", hour: "2-digit" }
     : { hour: "2-digit", minute: "2-digit" };
   const formatter = new Intl.DateTimeFormat([], options);
@@ -1187,13 +1180,8 @@ function initializeFromURL() {
   const target = params.get("target");
   const range = params.get("range");
   if (target) state.target = target;
-  if (["1h", "24h", "7d", "30d", "90d"].includes(range)) state.range = range;
+  if (Object.hasOwn(RANGES, range)) state.range = range;
   renderRangeSelection();
-}
-
-function refreshWhenVisible(includeAttention = true, forceHistory = true) {
-  if (document.hidden) return;
-  return refresh(includeAttention, forceHistory);
 }
 
 function initDashboard() {
@@ -1201,10 +1189,10 @@ function initDashboard() {
   attachInteractions();
   initializeFromURL();
   buildCharts();
-  document.addEventListener("visibilitychange", () => refreshWhenVisible());
-  refreshWhenVisible();
+  document.addEventListener("visibilitychange", () => refresh());
+  refresh();
 }
 
-const dashboardTestHooks = { intervalTitle, buildCharts, detectCapabilities, dismissAttention, foldRepeatedEvents, formatBytes, formatCurrentResource, formatValue, hasUsableSeries, initDashboard, nextRefreshDelay, openEventGroupKeys, refresh, refreshWhenVisible, renderApplicationStatus, renderAttention, renderDatabaseHealth, renderError, renderFooterSummary, renderPollStatus, renderRangeSelection, renderSeries, renderSummary, renderTargetContext, runtimeHelp, shouldRenderSeries, state, targetPresentation, targetTypeHelp, updateChart, validDiskPoint };
+const dashboardTestHooks = { intervalTitle, buildCharts, detectCapabilities, dismissAttention, foldRepeatedEvents, formatBytes, formatCurrentResource, formatValue, initDashboard, nextRefreshDelay, openEventGroupKeys, refresh, renderApplicationStatus, renderAttention, renderDatabaseHealth, renderError, renderFooterSummary, renderPollStatus, renderRangeSelection, renderSeries, renderSummary, renderTargetContext, runtimeHelp, shouldRenderSeries, state, targetPresentation, targetTypeHelp, updateChart, validDiskPoint };
 if (typeof module !== "undefined" && module.exports) module.exports = dashboardTestHooks;
 if (typeof document !== "undefined") initDashboard();
