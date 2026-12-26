@@ -217,12 +217,7 @@ func inspectNode(ctx context.Context, endpoint string, client *prometheus.Client
 			warnings = append(warnings, nodeLatencyWarning)
 		}
 	}
-	if s.process.startTime(time.Now()) != nil {
-		capabilities = append(capabilities, "process_start_time")
-		if s.process.cpu.valid {
-			capabilities = append(capabilities, "process_cpu_usage")
-		}
-	}
+	capabilities = s.process.appendCapabilities(capabilities, time.Now())
 	if s.heap.valid {
 		capabilities = append(capabilities, "runtime_heap_used_bytes")
 	}

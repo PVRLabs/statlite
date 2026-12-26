@@ -160,6 +160,7 @@ ORDER BY p.started_at DESC, p.id DESC LIMIT 1
 	}
 	maps.Copy(previous, withinWindow)
 	native := dashboardSeriesFromPolls(nativePolls, latestStart, end, previous)
+	native.finishPoints()
 	series.LatestPoint = native.LatestPoint
 	series.CurrentHostDisk = native.CurrentHostDisk
 	// Retention clears the first native point's baseline. That point may be
@@ -184,6 +185,7 @@ ORDER BY p.started_at ASC, p.id ASC LIMIT 1
 func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName string, start, end time.Time, query DashboardQuery) (*Series, error) {
 	series := &Series{Start: start.UTC(), End: end.UTC(), CPUUnit: query.CPUUnit}
 	var latest SeriesPoint
+	var scratch bucketAccumulator
 	var acc *bucketAccumulator
 	add := func(point SeriesPoint) {
 		bucket := clockBucketStart(point.Timestamp, query.Bucket)
@@ -194,7 +196,8 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 			if acc != nil {
 				series.Points = append(series.Points, acc.point())
 			}
-			acc = newBucketAccumulator(bucket)
+			scratch = bucketAccumulator{start: bucket}
+			acc = &scratch
 		}
 		acc.add(point)
 	}
@@ -211,7 +214,6 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 		}
 		point.markExtended(query.PollInterval)
 		latest = point
-		clearPointIntervalMetadata(&latest)
 		if acc == nil {
 			n := len(series.Points)
 			bucket := clockBucketStart(point.Timestamp, query.Bucket)
@@ -234,6 +236,7 @@ func streamDashboardBuckets(ctx context.Context, db seriesQuerier, targetName st
 		series.BucketMS = query.Bucket.Milliseconds()
 		series.Points = append(series.Points, acc.point())
 	}
+	clearPointIntervalMetadata(&latest)
 	series.CurrentHostDisk = currentHostDisk(latest)
 	return series, nil
 }
@@ -271,6 +274,8 @@ func dashboardCounterKeys(polls []pollSamples) []string {
 	return keys
 }
 
+// dashboardSeriesFromPolls builds only the window and points. Call finishPoints
+// or supply first poll, latest point and disk metadata from native reads.
 func dashboardSeriesFromPolls(polls []pollSamples, start, end time.Time, previous map[string]counterValue) *Series {
 	series := &Series{Start: start.UTC(), End: end.UTC()}
 	// Legacy timestamp text can sort inside the window but parse before start.
@@ -282,7 +287,6 @@ func dashboardSeriesFromPolls(polls []pollSamples, start, end time.Time, previou
 	for _, poll := range polls {
 		series.appendPoll(poll, previous)
 	}
-	series.finishPoints()
 	return series
 }
 

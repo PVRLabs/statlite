@@ -245,11 +245,6 @@ func InspectFastAPI(ctx context.Context, endpoint string, client *prometheus.Cli
 			warnings = append(warnings, "latency is unavailable for the scoped FastAPI request population")
 		}
 	}
-	if s.process.startTime(time.Now()) != nil {
-		capabilities = append(capabilities, "process_start_time")
-		if s.process.cpu.valid {
-			capabilities = append(capabilities, "process_cpu_usage")
-		}
-	}
+	capabilities = s.process.appendCapabilities(capabilities, time.Now())
 	return capabilities, warnings, nil
 }

@@ -192,11 +192,6 @@ func InspectDjango(ctx context.Context, endpoint, mode string, client *prometheu
 	if mode == config.DjangoMetricsModeInline && !s.inlineView {
 		warnings = append(warnings, "the inline Django metrics view has not been observed yet")
 	}
-	if s.process.startTime(time.Now()) != nil {
-		capabilities = append(capabilities, "process_start_time")
-		if s.process.cpu.valid {
-			capabilities = append(capabilities, "process_cpu_usage")
-		}
-	}
+	capabilities = s.process.appendCapabilities(capabilities, time.Now())
 	return capabilities, warnings, nil
 }

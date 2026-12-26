@@ -360,12 +360,8 @@ func (c *Config) validateTargets() error {
 			if err := validateSpringTarget(target); err != nil {
 				return err
 			}
-		case TargetTypeQuarkus:
-			if err := validateQuarkusTarget(target); err != nil {
-				return err
-			}
-		case TargetTypeMicronaut:
-			if err := validateMicronautTarget(target); err != nil {
+		case TargetTypeQuarkus, TargetTypeMicronaut:
+			if err := validateMetricsAndHealthURLs(target); err != nil {
 				return err
 			}
 		case TargetTypeLaravel, TargetTypeSymfony:
@@ -439,36 +435,9 @@ func validateSpringTarget(target *TargetConfig) error {
 	return nil
 }
 
-func validateQuarkusTarget(target *TargetConfig) error {
+func validateMetricsAndHealthURLs(target *TargetConfig) error {
 	if target.URL == "" {
-		return targetError(target, "url", "is required for type quarkus")
-	}
-	if target.ActuatorBaseURL != "" || target.actuatorURLSet {
-		return targetError(target, "actuator_base_url", "is supported only for type spring")
-	}
-	if target.metricsSourceSet {
-		return targetError(target, "metrics_source", "is supported only for type spring")
-	}
-	if target.collectHostSet {
-		return targetError(target, "collect_host_metrics", "is supported only for type spring")
-	}
-	if err := validateTargetURL(target.URL, true, false); err != nil {
-		return targetURLValidationError(target, "url", err)
-	}
-	if target.HealthURL != "" {
-		if err := validateTargetURL(target.HealthURL, true, false); err != nil {
-			return targetURLValidationError(target, "health_url", err)
-		}
-	}
-	if target.MetricsSource != "" {
-		return targetError(target, "metrics_source", "is supported only for type spring")
-	}
-	return nil
-}
-
-func validateMicronautTarget(target *TargetConfig) error {
-	if target.URL == "" {
-		return targetError(target, "url", "is required for type micronaut")
+		return targetError(target, "url", "is required for type "+target.Type)
 	}
 	if target.ActuatorBaseURL != "" || target.actuatorURLSet {
 		return targetError(target, "actuator_base_url", "is supported only for type spring")

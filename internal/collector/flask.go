@@ -223,11 +223,6 @@ func InspectFlask(ctx context.Context, endpoint string, client *prometheus.Clien
 			warnings = append(warnings, "latency is unavailable for the scoped Flask request population")
 		}
 	}
-	if s.process.startTime(time.Now()) != nil {
-		capabilities = append(capabilities, "process_start_time")
-		if s.process.cpu.valid {
-			capabilities = append(capabilities, "process_cpu_usage")
-		}
-	}
+	capabilities = s.process.appendCapabilities(capabilities, time.Now())
 	return capabilities, warnings, nil
 }

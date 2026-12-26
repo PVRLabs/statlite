@@ -104,6 +104,17 @@ func (p prometheusProcess) startTime(at time.Time) *time.Time {
 	return &start
 }
 
+func (p prometheusProcess) appendCapabilities(dst []string, at time.Time) []string {
+	if p.startTime(at) == nil {
+		return dst
+	}
+	dst = append(dst, "process_start_time")
+	if p.cpu.valid {
+		dst = append(dst, "process_cpu_usage")
+	}
+	return dst
+}
+
 type prometheusProcessBaseline struct {
 	at       time.Time
 	identity float64

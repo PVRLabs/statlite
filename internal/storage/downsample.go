@@ -53,13 +53,13 @@ func AggregateSeries(series *Series, bucketDuration time.Duration) *Series {
 		capacity = int(buckets) + 2
 	}
 	out.Points = make([]SeriesPoint, 0, capacity)
-	acc := newBucketAccumulator(first)
+	acc := bucketAccumulator{start: first}
 	acc.add(series.Points[0])
 	for _, point := range series.Points[1:] {
 		start := bucketStart(point.Timestamp)
 		if !acc.start.Equal(start) {
 			out.Points = append(out.Points, acc.point())
-			acc = newBucketAccumulator(start)
+			acc = bucketAccumulator{start: start}
 		}
 		acc.add(point)
 	}
@@ -96,10 +96,6 @@ type bucketAccumulator struct {
 	hostMemoryUsedN, hostMemoryTotalN, hostMemoryUsageN       int
 	hostDiskUsedSum, hostDiskTotalSum, hostDiskUsageSum       float64
 	hostDiskUsedN, hostDiskTotalN, hostDiskUsageN             int
-}
-
-func newBucketAccumulator(start time.Time) *bucketAccumulator {
-	return &bucketAccumulator{start: start}
 }
 
 func (a *bucketAccumulator) add(point SeriesPoint) {

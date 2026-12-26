@@ -46,6 +46,7 @@ func TestLoadRejectsInvalidMicronautFields(t *testing.T) {
 		{"host metrics", "url: http://example.com/prometheus\n    collect_host_metrics: true", "collect_host_metrics: is supported only for type spring"},
 		{"false host metrics", "url: http://example.com/prometheus\n    collect_host_metrics: false", "collect_host_metrics: is supported only for type spring"},
 		{"spring source", "url: http://example.com/prometheus\n    metrics_source: prometheus", "metrics_source: is supported only for type spring"},
+		{"source before invalid URL", "url: ftp://example.com/metrics\n    metrics_source: prometheus", "metrics_source: is supported only for type spring"},
 		{"empty spring source", "url: http://example.com/prometheus\n    metrics_source: \"\"", "metrics_source: is supported only for type spring"},
 		{"empty actuator url", "url: http://example.com/prometheus\n    actuator_base_url: \"\"", "actuator_base_url: is supported only for type spring"},
 		{"whitespace", "url: \"http://example.com/prometheus \"", "without surrounding whitespace"},

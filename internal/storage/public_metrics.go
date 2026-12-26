@@ -32,6 +32,7 @@ func GroupPublicMetrics(series *Series) PublicMetricSeries {
 	if series == nil {
 		return out
 	}
+	var scratch bucketAccumulator
 	var acc *bucketAccumulator
 	var requestIntervals, paired4xx, paired5xx int
 	var sum4xx, sum5xx float64
@@ -85,7 +86,8 @@ func GroupPublicMetrics(series *Series) PublicMetricSeries {
 		slot := point.Timestamp.UTC().Truncate(time.Minute)
 		if acc == nil || !acc.start.Equal(slot) {
 			flush()
-			acc = newBucketAccumulator(slot)
+			scratch = bucketAccumulator{start: slot}
+			acc = &scratch
 			requestIntervals, paired4xx, paired5xx = 0, 0, 0
 			sum4xx, sum5xx = 0, 0
 		}

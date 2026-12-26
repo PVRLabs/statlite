@@ -452,12 +452,17 @@ func TestDashboardSeriesSparseMatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := dashboardSeriesFromPolls(polls, base, end, nil)
+	if got.LatestPoint != nil || got.CurrentHostDisk != nil || got.FirstPollID != 0 {
+		t.Fatal("points-only conversion populated native metadata")
+	}
+	got.finishPoints()
 	if len(got.Points) != 1 || cap(got.Points) != 1 || got.FirstPollID != 4096 || got.LatestPoint == nil || got.LatestPoint.PollID != 4096 || got.CurrentHostDisk == nil || got.CurrentHostDisk.UsedBytes != 10 {
 		t.Fatalf("sparse result = %+v", got)
 	}
 	// The legacy Z suffix sorts after the fractional part of the lower bound.
 	for _, input := range [][]pollSamples{nil, polls} {
 		empty := dashboardSeriesFromPolls(input, base.Add(time.Millisecond), end, nil)
+		empty.finishPoints()
 		if empty.Points != nil || empty.LatestPoint != nil || empty.CurrentHostDisk != nil {
 			t.Fatalf("empty result = %+v", empty)
 		}
