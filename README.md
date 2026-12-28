@@ -169,6 +169,7 @@ depending on the integration.
   [Next.js](docs/integrate/node/nextjs.md),
   [Vue/Nuxt](docs/integrate/node/vue-nuxt.md),
   [TanStack Start](docs/integrate/node/tanstack-start.md),
+  [SvelteKit](docs/integrate/node/sveltekit.md),
   [Java](docs/integrate/java/), [Go](docs/integrate/go/),
   [Rust](docs/integrate/rust/), and other frameworks.
 

@@ -114,14 +114,16 @@ Javalin 7.2.3 and runs outside integration CI. See the [Javalin recipe](integrat
 | AdonisJS | [Metrics v1 recipe](integrate/node/adonisjs.md) | `statlite-metrics` |
 | Vue / Nuxt | [Metrics v1 recipe](integrate/node/vue-nuxt.md) | `statlite-metrics` |
 | TanStack Start | [Metrics v1 recipe](integrate/node/tanstack-start.md) | `statlite-metrics` |
+| SvelteKit | [Metrics v1 recipe](integrate/node/sveltekit.md) | `statlite-metrics` |
 
 Native targets read the documented Prometheus exporters directly. Metrics v1
 recipes add an application-owned JSON endpoint. The AdonisJS, Vue / Nuxt,
-TanStack Start, and Next.js recipes are outside integration CI.
+TanStack Start, SvelteKit, and Next.js recipes are outside integration CI.
 
 The guides cover one Node.js server process per target. Hono uses
 `@hono/node-server`, and Nuxt and TanStack Start use persistent Nitro
-`node-server` builds. Coverage is server-side. Bun, Deno, edge runtimes,
+`node-server` builds. SvelteKit uses `@sveltejs/adapter-node`. Coverage is
+server-side. Bun, Deno, edge runtimes,
 browser-side monitoring, and clustered Node.js deployments are outside these
 documented setups.
 

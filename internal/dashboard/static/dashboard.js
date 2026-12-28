@@ -1007,6 +1007,7 @@ const metricsV1Recipes = new Map([
   ["tanstack-start", ["TanStack Start", "integrate/node/tanstack-start.md", v8Heap]],
   ["nextjs", ["Next.js", "integrate/node/nextjs.md", v8Heap]],
   ["vue-nuxt", ["Vue/Nuxt", "integrate/node/vue-nuxt.md", v8Heap]],
+  ["sveltekit", ["SvelteKit", "integrate/node/sveltekit.md", v8Heap]],
   ["net-http", ["Go net/http", "integrate/go/net-http.md", goHeap, true]],
   ["gin", ["Gin", "integrate/go/gin.md", goHeap, true]],
   ["axum", ["Axum", "integrate/rust/axum.md", rustRSS]],

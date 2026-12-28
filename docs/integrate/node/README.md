@@ -10,6 +10,7 @@
 | AdonisJS | [Metrics v1](adonisjs.md) | [AdonisJS demo](../../../examples/adonisjs-demo/) |
 | TanStack Start | [Metrics v1](tanstack-start.md) | [TanStack Start demo](../../../examples/tanstack-start-demo/) |
 | Vue/Nuxt | [Metrics v1](vue-nuxt.md) | [Vue/Nuxt demo](../../../examples/vue-nuxt-demo/) |
+| SvelteKit | [Metrics v1](sveltekit.md) | [SvelteKit demo](../../../examples/sveltekit-demo/) |
 
 The Metrics v1 recipes expose a JSON endpoint using copyable code with no
 additional monitoring dependency. The metrics describe a single Node.js process.

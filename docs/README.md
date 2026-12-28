@@ -29,6 +29,7 @@
 - [AdonisJS (Metrics v1 recipe)](integrate/node/adonisjs.md)
 - [TanStack Start (Metrics v1 recipe)](integrate/node/tanstack-start.md)
 - [Vue/Nuxt (Metrics v1 recipe)](integrate/node/vue-nuxt.md)
+- [SvelteKit (Metrics v1 recipe)](integrate/node/sveltekit.md)
 - [StatLite Metrics v1 endpoint contract](statlite-metrics-v1.md)
 - [Public integration testing](integration-testing.md)
 

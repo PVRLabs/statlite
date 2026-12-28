@@ -27,6 +27,7 @@ For NestJS, use the [native Express or Fastify recipe](node/nestjs.md).
 | AdonisJS | [AdonisJS](node/adonisjs.md) | [AdonisJS demo](../../examples/adonisjs-demo/) |
 | TanStack Start | [TanStack Start](node/tanstack-start.md) | [TanStack Start demo](../../examples/tanstack-start-demo/) |
 | Vue/Nuxt | [Vue/Nuxt](node/vue-nuxt.md) | [Vue/Nuxt demo](../../examples/vue-nuxt-demo/) |
+| SvelteKit | [SvelteKit](node/sveltekit.md) | [SvelteKit demo](../../examples/sveltekit-demo/) |
 | Bottle | [Bottle](python/bottle.md) | [Bottle demo](../../examples/python-bottle-demo/) |
 | Django | [Django](python/django.md) | [Django demo](../../examples/python-django-demo/) |
 | Go `net/http` | [Go `net/http`](go/net-http.md) | [Go net/http demo](../../examples/go-net-http-demo/) |
@@ -80,7 +81,7 @@ provides the closest useful, low-overhead value through
 | Integration | Memory value |
 | --- | --- |
 | FastAPI, Django, and Bottle | Current Python allocations traced by `tracemalloc` |
-| Express, Next.js, AdonisJS, TanStack Start, and Vue/Nuxt | Current V8 heap used from `process.memoryUsage().heapUsed` |
+| Express, Next.js, AdonisJS, TanStack Start, Vue/Nuxt, and SvelteKit | Current V8 heap used from `process.memoryUsage().heapUsed` |
 | Go `net/http` and Gin | Current allocated Go heap from `runtime.MemStats.Alloc` |
 | Axum and Actix Web on Linux | Process RSS from `/proc/self/status` |
 | Spring Boot, Quarkus, and Micronaut | JVM heap used |
