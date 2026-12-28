@@ -4,6 +4,12 @@ This file summarizes the main user-facing changes in each StatLite release.
 GitHub release notes use the matching version section, with commit history as
 a fallback when a section is missing.
 
+## v0.11.3 (2026-12-28)
+
+- Fix handling of Prometheus text comments and OpenMetrics directives.
+- Reduce redundant dashboard work and reuse metric buckets for historical queries.
+- Add a SvelteKit Metrics v1 integration recipe and demo.
+
 ## v0.11.2 (2026-12-22)
 
 - Indicate extended measurement intervals in HTTP chart tooltips when gaps in
