@@ -46,8 +46,12 @@ import { sequence } from '@sveltejs/kit/hooks'
 export const handle = sequence(metrics, applicationHandle)
 ```
 
-The first handler sees responses returned by downstream middleware, including
-denials. For the scrape, it requires an exact pathname match on both the Kit
+The `metrics` hook starts a timer before `await resolve(event)`, then records
+the returned `response.status` and elapsed time before returning the response.
+Keep `metrics` first in `sequence()` so it also measures downstream hooks and
+captures responses they return early, including authentication denials.
+
+For the scrape, `metrics` requires an exact pathname match on both the Kit
 event URL and the original Node request target exposed through
 `event.platform.req.url` by adapter-node. The query string is ignored. Kit can
 rewrite `event.url` for data and remote requests, and the Fetch request URL
