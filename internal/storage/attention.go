@@ -75,8 +75,8 @@ func (s *Store) AttentionHTTP5xx(ctx context.Context, target string, start, end 
 			poll.appRunID = &run.Int64
 		}
 		clear(poll.samples)
-		setAttentionCounter(poll.samples, requestsKey, requests)
-		setAttentionCounter(poll.samples, errorsKey, errors)
+		setValidCounter(poll.samples, requestsKey, requests)
+		setValidCounter(poll.samples, errorsKey, errors)
 		requestDelta := counterDelta(&poll, previous, requestsKey)
 		errorDelta := counterDelta(&poll, previous, errorsKey)
 		gap := at.Sub(previousAt)
@@ -100,7 +100,7 @@ func (s *Store) AttentionHTTP5xx(ctx context.Context, target string, start, end 
 	return result, nil
 }
 
-func setAttentionCounter(samples map[string]sampleValue, key string, value sql.NullFloat64) {
+func setValidCounter(samples map[string]sampleValue, key string, value sql.NullFloat64) {
 	if value.Valid && value.Float64 >= 0 && !math.IsInf(value.Float64, 0) {
 		samples[key] = sampleValue{kind: collector.MetricKindCounter, value: value.Float64}
 	}

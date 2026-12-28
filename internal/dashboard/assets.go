@@ -15,8 +15,15 @@ var Page string
 //go:embed static/attention.html
 var AttentionMarkup string
 
+//go:embed static/charts.js
+var charts string
+
 //go:embed static/dashboard.js
-var Script string
+var dashboard string
+
+// Script loads the chart factory before dashboard startup. Both sources
+// share one cache key and one request.
+var Script = charts + "\n" + dashboard
 
 // ScriptPath is content-addressed so a binary upgrade can safely use immutable
 // browser caching without leaving the dashboard paired with an old script.
