@@ -1,0 +1,157 @@
+@font-face {
+  font-family: "Orbitron";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/static/fonts/orbitron-2.001-700.woff2") format("woff2");
+}
+:root {
+  color-scheme: dark;
+  --bg: #050807;
+  --panel: #0d1410;
+  --panel-2: #101813;
+  --panel-border: #1f2a24;
+  --text: #e5e7eb;
+  --text-strong: #f3f4f6;
+  --text-soft: #cbd5e1;
+  --muted: #8b949e;
+  --pvr-green: #2fd36b;
+  --blue: #60a5fa;
+  --amber: #f59e0b;
+  --red: #ef4444;
+  --violet: #a78bfa;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+header {
+  border-bottom: 1px solid var(--panel-border);
+  background: #080d0a;
+}
+.bar {
+  width: min(1440px, calc(100% - 32px));
+  margin: 0 auto;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.brand-icon {
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.brand-wordmark {
+  font-family: "Orbitron", system-ui, sans-serif;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.brand-stat {
+  color: var(--pvr-green);
+}
+.brand-lite {
+  color: var(--text);
+}
+main {
+  width: min(1440px, calc(100% - 32px));
+  margin: 18px auto 28px;
+}
+.target-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+  min-width: 0;
+  color: var(--text-soft);
+  font-size: 13px;
+}
+.target-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+}
+.target-select {
+  max-width: 240px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  main, .bar { width: calc(100% - 20px); }
+  .target-context { align-items: flex-start; flex-direction: column; }
+  .target-picker { width: 100%; }
+  .target-select { max-width: 100%; width: 100%; }
+}
+.help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--panel-border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: help;
+}
+.help:hover,
+.help:focus-visible,
+.help.open {
+  color: var(--text);
+  border-color: rgba(47, 211, 107, 0.45);
+}
+.tooltip {
+  display: none;
+  position: absolute;
+  z-index: 20;
+  left: 0;
+  top: calc(100% + 6px);
+  width: max-content;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: #080d0a;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+.tooltip.right {
+  left: auto;
+  right: 0;
+}
+.help:hover + .tooltip,
+.help:focus-visible + .tooltip,
+.help.open + .tooltip {
+  display: block;
+}

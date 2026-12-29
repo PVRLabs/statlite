@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>24-Hour Overview | StatLite</title>
+<link rel="icon" type="image/png" href="/static/statlite-icon.png">
+<style>{{shared_css}}</style>
+<script>{{navigation}}</script>
+<style>
+#generated, .muted, .legend, .heading, .interval { color: var(--muted); font-size: 13px; }
+#generated { position: relative; margin-left: auto; }
+#generated-time { white-space: pre-wrap; }
+#generated .help { margin-left: 4px; }
+#message { color: var(--amber); }
+#snapshot { display: flex; flex-direction: column; }
+.grid, .details, #tip { border: 1px solid var(--panel-border); background: var(--panel); border-radius: 10px; }
+.grid { margin-top: 10px; }
+.row, .heading { display: grid; grid-template-columns: minmax(125px, 16%) 1fr 224px; align-items: center; padding: 14px; gap: 16px; }
+.row { border-top: 1px solid var(--panel-border); }
+.row a { color: var(--text-strong); font-weight: 600; overflow-wrap: anywhere; text-underline-offset: 4px; text-decoration-color: var(--muted); }
+.row a:hover { color: var(--pvr-green); }
+.axis, .strip, .half, .summary, .last { display: grid; gap: 3px; }
+.axis { grid-template-columns: repeat(4, 1fr); font-size: 12px; }
+.strip, .summary, .last { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.strip { grid-column: 2; grid-row: 1; }
+.half { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.last, .summary { text-align: center; font-variant-numeric: tabular-nums; }
+.last b { grid-column: 1/-1; }
+.last span { grid-row: 2; color: var(--text-soft); }
+.cell { border: 0; border-radius: 4px; padding: 0; font: bold 17px system-ui; height: 34px; cursor: pointer; }
+.cell:focus-visible, .cell:hover, .cell[aria-pressed=true] { outline: 2px solid white; outline-offset: 1px; }
+.cell[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--bg); }
+.green { background: #163c29; color: #79c699; }
+.gray { background: #292e32; color: #929ba4; font-weight: 500; }
+.cell.current { position: relative; }
+.cell.current::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed currentColor;
+  border-radius: 2px;
+  opacity: 0.8;
+  pointer-events: none;
+}
+.red { background: var(--red); color: #170504; }
+.yellow { background: var(--amber); color: #271700; }
+#tip b { background: transparent; font-size: 16px; line-height: 1; }
+#tip .red { color: var(--red); }
+#tip .yellow { color: var(--amber); }
+.legend, .key { display: flex; align-items: center; gap: 8px; }
+.legend { margin-top: 16px; gap: 22px; }
+.key .current { background: var(--panel-border); color: var(--text-soft); }
+.key b { width: 20px; height: 20px; line-height: 19px; text-align: center; cursor: default; }
+.details, #tip { white-space: pre-line; overflow-wrap: anywhere; padding: 14px; line-height: 1.8; }
+.details::first-line, #tip::first-line { font-weight: 600; }
+#tip { position: fixed; width: min(380px, 100% - 16px); pointer-events: none; background: var(--panel-2); font-size: 13px; box-shadow: 0 5px 25px #0009; }
+.mobile, .interval { display: none; }
+@media (max-width: 900px) {
+  .heading { display: none; }
+  .row { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 12px; }
+  .row:first-of-type { border: none; }
+  .legend { order: -1; margin: 4px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mobile { display: inline; color: var(--muted); }
+  .summary { display: flex; text-align: left; gap: 5px 14px; flex-wrap: wrap; font-size: 13px; }
+  .interval { display: block; grid-column: 1/-1; }
+  .half { row-gap: 6px; }
+  .cell { height: 38px; }
+}
+@media (max-width: 680px) {
+  .strip { grid-template-columns: 1fr; gap: 10px; }
+}
+@media (max-width: 520px) {
+  #generated { margin-left: 0; }
+  #generated .tooltip { left: 0; right: auto; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <img src="/static/statlite-icon.png" alt="" class="brand-icon">
+      <span class="brand-wordmark"><span class="brand-stat">Stat</span><span class="brand-lite">Lite</span></span>
+    </div>
+    <span>Last 24 hours</span>
+  </div>
+</header>
+<main>
+  <section class="target-context">
+    <label class="target-picker">
+      View:
+      <select id="target-select" class="target-select" data-targets="{{targets}}"></select>
+    </label>
+    <span id="generated" hidden>
+      <span id="generated-time"></span>
+      <button type="button" class="help" aria-label="Overview refresh schedule" aria-describedby="refresh-tooltip" aria-expanded="false">i</button>
+      <span id="refresh-tooltip" class="tooltip right" role="tooltip">The overview refreshes every 5 minutes while this tab is visible. If a refresh is due when you return, it runs immediately.</span>
+    </span>
+  </section>
+  <div role="status" id="message"></div>
+  <div id="snapshot"></div>
+  <div id="tip" role="tooltip" hidden></div>
+</main>
+<script src="{{overview_script_url}}"></script>
+</body>
+</html>

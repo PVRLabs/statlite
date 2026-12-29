@@ -116,6 +116,13 @@ func NewWithManagerRetentionCutoffAndFilesystem(listen string, manager *monitor.
 	}
 
 	mux.HandleFunc("/", s.handleRoot)
+	mux.HandleFunc("/overview", s.handleOverviewPage)
+	mux.HandleFunc("/api/overview", s.handleOverview)
+	mux.HandleFunc(dashboard.OverviewScriptPath, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		fmt.Fprint(w, dashboard.OverviewScript)
+	})
 	mux.HandleFunc(dashboard.ScriptPath(), s.handleDashboardScript)
 	mux.HandleFunc("/static/statlite-icon.png", s.handleStatliteIcon)
 	mux.HandleFunc(dashboard.ChartJSPath, s.handleDashboardVendor)

@@ -5,6 +5,21 @@ import (
 	"testing"
 )
 
+func TestDashboardBootstrapOrder(t *testing.T) {
+	// The inline bootstrap needs both navigation and target names before it
+	// can redirect a saved overview without loading the chart scripts.
+	bootstrap := strings.Index(Page, "viewNavigation.resolve(")
+	for _, prerequisite := range []string{navigation, `id="target-select"`} {
+		if pos := strings.Index(Page, prerequisite); pos < 0 || pos >= bootstrap {
+			t.Fatal("dashboard bootstrap requires navigation and the target selector first")
+		}
+	}
+	redirect := strings.Index(Page, `location.replace("/overview")`)
+	if redirect <= bootstrap || strings.Index(Page, ChartJSPath) <= redirect {
+		t.Fatal("expected overview redirect before loading Chart.js")
+	}
+}
+
 func TestChartScriptOrderAndCacheKey(t *testing.T) {
 	vendor := strings.Index(Page, ChartJSPath)
 	startup := strings.Index(Page, "{{dashboard_script_url}}")

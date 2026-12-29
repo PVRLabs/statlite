@@ -172,3 +172,16 @@ func statusUnhealthy(status string) bool {
 		return false
 	}
 }
+
+// ReadOverview streams polls from the monitor responsible for this target.
+func (m *Manager) ReadOverview(ctx context.Context, name, restartEvent string, start, end, cutoff time.Time, visit func(storage.OverviewPoll)) error {
+	target, ok := m.ExactTarget(name)
+	if !ok {
+		return fmt.Errorf("unknown target %q", name)
+	}
+	return target.Monitor.store.ReadOverview(ctx, name, restartEvent, start, end, cutoff, visit)
+}
+
+func (m *Manager) PollInterval() time.Duration {
+	return m.PrimaryMonitor().interval
+}

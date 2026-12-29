@@ -2,6 +2,8 @@ const assert = require("node:assert/strict");
 const { afterEach, beforeEach, test } = require("node:test");
 
 const dashboard = require("./dashboard.js");
+const views = require("./navigation.js");
+require("./overview.test.js");
 
 beforeEach(resetDashboardState);
 afterEach(resetDashboardState);
@@ -615,13 +617,31 @@ test("target context uses the shared presentation for one selected target", () =
 
   try {
     dashboard.renderTargetContext(targets, targets[0].metadata);
-    assert.equal(document.getElementById("target-name").textContent, "api");
+    assert.equal(document.getElementById("target-select").value, "api");
     assert.match(document.getElementById("target-status").className, /ok/);
     assert.match(document.getElementById("target-status").attributes["aria-label"], /App status: UP based on successful metrics collection/i);
-    assert.equal(document.getElementById("target-select").classList.toggles.hidden, true);
+    assert.equal(document.getElementById("target-select").children[0].textContent, "24-Hour Overview");
   } finally {
     global.document = originalDocument;
   }
+});
+
+test("picker returns only target options in configuration order, even with an overview namesake", t => {
+  const originalDocument = global.document;
+  global.document = dashboardDocument();
+  t.after(() => { global.document = originalDocument; });
+  const select = document.getElementById("target-select");
+  const names = ["payments", "24-Hour Overview", "gateway"];
+  const targets = views.picker(select, names, names[1]);
+  const options = select.children.filter(child => child.tagName === "OPTION");
+  const [overview, ...targetOptions] = options;
+  assert.equal(overview.value, "");
+  assert.equal(overview.textContent, "24-Hour Overview");
+  assert.equal(overview.selected, false);
+  assert.deepEqual(targets.map(option => option.value), names);
+  assert.deepEqual(targets.map(option => option.selected), [false, true, false]);
+  assert.equal(targetOptions.length, targets.length);
+  targets.forEach((option, i) => assert.equal(option, targetOptions[i]));
 });
 
 test("target selector distinguishes reporting, unavailable, and unhealthy targets", () => {
@@ -637,7 +657,9 @@ test("target selector distinguishes reporting, unavailable, and unhealthy target
 
   try {
     dashboard.renderTargetContext(targets, { name: "unhealthy" });
-    assert.deepEqual(document.getElementById("target-select").children.map((option) => option.textContent), [
+    const options = document.getElementById("target-select").children
+      .filter(child => child.tagName === "OPTION" && child.value !== "");
+    assert.deepEqual(options.map(option => option.textContent), [
       "metrics  🟢 UP",
       "offline  🔴 DOWN",
       "unhealthy  🔴 Unhealthy (DOWN)",
@@ -919,7 +941,7 @@ test("dashboard initializes Attention from its markup and refreshes it with curr
   let failDashboard = false;
   Object.assign(global, {
     document,
-    window: { location: { search: "?target=alpha", pathname: "/" }, history: { replaceState() {} } },
+    window: { location: { search: "?target=alpha", pathname: "/" }, addEventListener() {}, history: { pushState() {}, replaceState() {} } },
     Chart: class {
       constructor(_canvas, config) { this.data = config.data; this.options = config.options; }
       update() {}
@@ -1044,7 +1066,7 @@ test("dashboard initializes and recovers without Attention markup", async (t) =>
   let failDashboard = false;
   Object.assign(global, {
     document,
-    window: { location: { search: "?target=alpha", pathname: "/" }, history: { replaceState() {} } },
+    window: { location: { search: "?target=alpha", pathname: "/" }, addEventListener() {}, history: { pushState() {}, replaceState() {} } },
     Chart: class {
       constructor(_canvas, config) { this.data = config.data; this.options = config.options; }
       update() {}
@@ -1099,7 +1121,7 @@ test("all history ranges refresh at their cadence while current data updates eve
   let history = 0;
   Object.assign(global, {
     document,
-    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    window: { location: { search: "", pathname: "/" }, addEventListener() {}, history: { pushState() {}, replaceState() {} } },
     async fetch(path) {
       let payload = [];
       if (path.startsWith("/api/summary")) {
@@ -1164,7 +1186,7 @@ test("a slow history request leaves status free to refresh and retries after fai
   const history = [];
   Object.assign(global, {
     document,
-    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    window: { location: { search: "", pathname: "/" }, addEventListener() {}, history: { pushState() {}, replaceState() {} } },
     async fetch(path) {
       if (path.startsWith("/api/series")) {
         return new Promise((resolve, reject) => history.push({ resolve, reject }));
@@ -1214,7 +1236,7 @@ test("history and events report failures and only retain data for the current se
   let failDetails = false;
   Object.assign(global, {
     document,
-    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    window: { location: { search: "", pathname: "/" }, addEventListener() {}, history: { pushState() {}, replaceState() {} } },
     async fetch(path) {
       if (path.startsWith("/api/summary")) {
         return { ok: true, json: async () => ({
@@ -1272,7 +1294,7 @@ test("switching targets clears the previous summary even if the next summary fai
   const element = id => document.getElementById(id);
   Object.assign(global, {
     document,
-    window: { location: { search: "", pathname: "/" }, history: { replaceState() {} } },
+    window: { location: { search: "", pathname: "/" }, addEventListener() {}, history: { pushState() {}, replaceState() {} } },
     async fetch(path) {
       if (path.includes("target=beta")) return { ok: false, status: 503 };
       if (!path.startsWith("/api/summary")) return { ok: true, json: async () => [] };
@@ -1293,7 +1315,7 @@ test("switching targets clears the previous summary even if the next summary fai
   dashboard.state.target = "beta";
   const pending = dashboard.refresh();
   assert.equal(element("latest-json").textContent, "");
-  assert.equal(element("target-name").textContent, "beta");
+  assert.equal(element("target-select").value, "beta");
   await pending;
   assert.match(element("app-status").innerHTML, /API error/);
   assert.doesNotMatch(element("db-health").innerHTML, /UP/);
@@ -1323,7 +1345,8 @@ function rangeButton(range) {
 
 function dashboardDocument(attentionEnabled = true) {
   const elements = new Map();
-  const element = () => ({
+  const element = (tag = "div") => ({
+    tagName: tag.toUpperCase(),
     attributes: {},
     listeners: {},
     addEventListener(name, listener) { this.listeners[name] = listener; },
@@ -1343,6 +1366,9 @@ function dashboardDocument(attentionEnabled = true) {
     appendChild(child) { this.children.push(child); },
     querySelectorAll() { return []; }
   });
+  const select = element();
+  select.dataset.targets = JSON.stringify(["alpha", "beta", "gamma"]);
+  elements.set("target-select", select);
   return {
     addEventListener() {},
     querySelectorAll() { return []; },

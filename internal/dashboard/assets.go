@@ -5,12 +5,34 @@ package dashboard
 import (
 	"crypto/sha256"
 	"fmt"
+	"strings"
 
 	_ "embed"
 )
 
 //go:embed static/index.html
-var Page string
+var page string
+
+//go:embed static/shared.css
+var sharedCSS string
+
+//go:embed static/navigation.js
+var navigation string
+
+//go:embed static/overview.html
+var overviewPage string
+
+//go:embed static/overview.js
+var OverviewScript string
+
+var OverviewScriptPath = contentPath("/static/overview", []byte(OverviewScript), ".js")
+
+func withNavigation(markup string) string {
+	return strings.NewReplacer("{{shared_css}}", sharedCSS, "{{navigation}}", navigation).Replace(markup)
+}
+
+var Page = withNavigation(page)
+var OverviewPage = withNavigation(overviewPage)
 
 //go:embed static/attention.html
 var AttentionMarkup string

@@ -1,5 +1,7 @@
 // This file owns the dependency-free StatLite dashboard behavior.
 
+const views = typeof module !== "undefined" ? require("./navigation.js") : viewNavigation;
+
 const state = {
   range: "1h",
   target: "",
@@ -20,13 +22,7 @@ const state = {
 };
 
 const NORMAL_REFRESH_INTERVAL = 30000;
-const RANGES = {
-  "1h": { refreshMs: 30000 },
-  "24h": { refreshMs: 30000, bucket: "5 min" },
-  "7d": { refreshMs: 60000, bucket: "30 min", showDate: true },
-  "30d": { refreshMs: 120000, bucket: "2h", showDate: true },
-  "90d": { refreshMs: 300000, bucket: "6h", showDate: true }
-};
+const RANGES = views.ranges;
 const STARTUP_REFRESH_INTERVAL = 1500;
 const STARTUP_REFRESH_WINDOW = 10000;
 
@@ -48,14 +44,19 @@ function attachInteractions() {
     button.addEventListener("click", () => {
       state.range = button.dataset.range;
       renderRangeSelection();
-      updateURL();
+      updateURL(true);
       refresh(false);
     });
   });
 
   document.getElementById("target-select").addEventListener("change", (event) => {
+    if (!event.target.value) {
+      const saved = views.save(null);
+      window.location.assign(saved ? "/overview" : "/overview?range=" + state.range);
+      return;
+    }
     state.target = event.target.value;
-    updateURL();
+    updateURL(true);
     refresh();
   });
 
@@ -68,26 +69,7 @@ function attachInteractions() {
     document.getElementById("attention-dismiss").addEventListener("click", dismissAttention);
   }
 
-  document.querySelectorAll(".help").forEach((button) => {
-    button.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const open = button.classList.toggle("open");
-      button.setAttribute("aria-expanded", String(open));
-      document.querySelectorAll(".help.open").forEach((item) => {
-        if (item !== button) closeHelp(item);
-      });
-    });
-  });
-
-  document.addEventListener("click", () => {
-    document.querySelectorAll(".help.open").forEach(closeHelp);
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      document.querySelectorAll(".help.open").forEach(closeHelp);
-    }
-  });
+  views.attachHelp();
 }
 
 function renderRangeSelection() {
@@ -96,11 +78,6 @@ function renderRangeSelection() {
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-}
-
-function closeHelp(button) {
-  button.classList.remove("open");
-  button.setAttribute("aria-expanded", "false");
 }
 
 async function refresh(includeAttention = true, forceHistory = true) {
@@ -329,18 +306,17 @@ function scheduleNextRefresh(delay) {
   }, delay);
 }
 
-function selectedQuery(search = "") {
-  const params = new URLSearchParams(search);
-  if (state.target) params.set("target", state.target);
-  params.set("range", state.range);
-  return "?" + params.toString();
+function selectedQuery() {
+  return views.dashboardQuery(state.target, state.range);
 }
 
-function updateURL() {
-  const next = window.location.pathname + selectedQuery(window.location.search);
+function updateURL(push = false) {
+  const next = views.dashboardURL(state.target, state.range, window.location.search);
   if (next !== window.location.pathname + window.location.search) {
-    window.history.replaceState(null, "", next);
+    const method = push ? "pushState" : "replaceState";
+    window.history[method](null, "", next);
   }
+  if (push) views.save(state.target, state.range);
 }
 
 async function fetchJSON(path, signal) {
@@ -574,29 +550,19 @@ function renderRestart(summary) {
 
 function renderTargetContext(targets, selected, integration) {
   const select = document.getElementById("target-select");
-  const multiple = targets.length > 1;
   const selectedSummary = targets.find((target) => (target.metadata || {}).name === selected.name) || {};
   renderSelectedTarget(selected, selectedSummary, integration);
-  document.getElementById("target-name").classList.toggle("hidden", multiple);
-  select.classList.toggle("hidden", !multiple);
-
-  if (!multiple) return;
-
-  select.innerHTML = "";
-  targets.forEach((target) => {
-    const metadata = target.metadata || {};
+  const options = views.picker(select, targets.map(target => target.metadata.name), selected.name);
+  targets.forEach((target, index) => {
+    const metadata = target.metadata;
     const presentation = targetPresentation(target);
-    const option = document.createElement("option");
-    option.value = metadata.name || "";
+    const option = options[index];
     option.dataset.type = metadata.type || "";
-    option.selected = option.value === selected.name;
     option.textContent = (metadata.name || "Unnamed target") + "  " + presentation.selectorSuffix;
-    select.appendChild(option);
   });
 }
 
 function renderSelectedTarget(selected, selectedSummary, integration) {
-  const name = selected.name || "Unavailable";
   const endpoint = selected.endpoint || "Endpoint unavailable";
   const selectedPresentation = targetPresentation(selectedSummary);
   const targetStatus = document.getElementById("target-status");
@@ -604,7 +570,7 @@ function renderSelectedTarget(selected, selectedSummary, integration) {
   targetStatus.className = "target-status " + selectedPresentation.tone;
   targetStatus.title = selectedPresentation.accessibleLabel;
   targetStatus.setAttribute("aria-label", selectedPresentation.accessibleLabel);
-  document.getElementById("target-name").textContent = name;
+  document.getElementById("target-select").value = selected.name;
   document.getElementById("target-endpoint").textContent = endpoint;
   document.getElementById("target-endpoint").title = endpoint;
   renderIntegrationContext(selected.type, integration);
@@ -866,19 +832,30 @@ function formatDateTime(value) {
   return date.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-function initializeFromURL() {
-  const params = new URLSearchParams(window.location.search);
-  const target = params.get("target");
-  const range = params.get("range");
-  if (target) state.target = target;
-  if (Object.hasOwn(RANGES, range)) state.range = range;
+function initializeFromURL(view) {
+  const names = views.names();
+  view ??= views.resolve(names, window.location);
+  state.target = view.target;
+  state.range = view.range;
+  views.picker(document.getElementById("target-select"), names, state.target);
   renderRangeSelection();
+  if (names.length) {
+    updateURL();
+    views.save(state.target, state.range);
+  }
 }
 
-function initDashboard() {
+function initDashboard(view) {
+  initializeFromURL(view);
   state.attentionEnabled = document.getElementById("attention-strip") !== null;
   attachInteractions();
-  initializeFromURL();
+  window.addEventListener("popstate", () => {
+    initializeFromURL();
+    refresh();
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) initializeFromURL();
+  });
   buildCharts();
   document.addEventListener("visibilitychange", () => refresh());
   refresh();
@@ -886,4 +863,4 @@ function initDashboard() {
 
 const dashboardTestHooks = { ...chartView, buildCharts, dismissAttention, foldRepeatedEvents, initDashboard, nextRefreshDelay, openEventGroupKeys, refresh, renderApplicationStatus, renderAttention, renderDatabaseHealth, renderError, renderFooterSummary, renderPollStatus, renderRangeSelection, renderSeries, renderSummary, renderTargetContext, runtimeHelp, shouldRenderSeries, state, targetPresentation, targetTypeHelp };
 if (typeof module !== "undefined" && module.exports) module.exports = dashboardTestHooks;
-if (typeof document !== "undefined") initDashboard();
+if (typeof document !== "undefined") initDashboard(initialDashboardView);

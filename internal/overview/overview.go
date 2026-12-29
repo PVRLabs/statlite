@@ -62,9 +62,13 @@ func finite(v float64) bool {
 	return !math.IsInf(v, 0) && !math.IsNaN(v)
 }
 
+type PollReader interface {
+	ReadOverview(ctx context.Context, target, restartEvent string, start, end, cutoff time.Time, visit func(storage.OverviewPoll)) error
+}
+
 // Read fixes target order and evaluation time for the entire snapshot.
 // Each target releases the database connection before the next read.
-func Read(ctx context.Context, store *storage.Store, targets []string, at, cutoff time.Time, cadence time.Duration) (*Snapshot, error) {
+func Read(ctx context.Context, store PollReader, targets []string, at, cutoff time.Time, cadence time.Duration) (*Snapshot, error) {
 	if cadence <= 0 {
 		return nil, fmt.Errorf("overview requires a positive polling interval")
 	}
@@ -81,7 +85,7 @@ func Read(ctx context.Context, store *storage.Store, targets []string, at, cutof
 	return result, nil
 }
 
-func (row *Row) read(ctx context.Context, store *storage.Store, at, cutoff time.Time, cadence time.Duration) error {
+func (row *Row) read(ctx context.Context, store PollReader, at, cutoff time.Time, cadence time.Duration) error {
 	start := at.Truncate(time.Hour).Add(-23 * time.Hour)
 	rolling := at.Add(-time.Hour)
 	var hours [24]window
