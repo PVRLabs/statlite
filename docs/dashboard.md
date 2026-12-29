@@ -3,6 +3,10 @@
 Charts show the selected target and time range. What a target reports depends
 on its [integration](integrations.md) and configuration.
 
+To compare incidents across targets, choose **24-Hour Overview** from
+**View**. The [overview guide](overview.md) explains the hourly symbols
+and how to return to a target.
+
 For recognized integrations, the name beside the selected target opens its
 guide in a new tab. A valid custom Metrics v1 producer identifier appears as
 plain text. When the identifier is missing or invalid, the generic StatLite

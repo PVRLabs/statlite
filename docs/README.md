@@ -36,6 +36,7 @@
 ## Reference and design
 
 - [Reading the dashboard](dashboard.md)
+- [24-Hour Overview](overview.md)
 - [Metric vocabulary](metrics.md)
 - [External API v1](api.md)
 - [Scheduled alerts](../examples/api-automation/alerts.md) with [ntfy](../examples/api-automation/ntfy.md) or [Telegram](../examples/api-automation/telegram.md)
