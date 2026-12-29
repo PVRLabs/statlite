@@ -145,6 +145,9 @@ scheduling nor notification delivery. For targets without usable HTTP metrics,
 set `CHECK_HTTP_5XX=false` in the [launcher configuration](examples/api-automation/alerts.md#configure-the-checks)
 to avoid recurring UNKNOWN results and failed jobs.
 
+You can also [ask an AI agent to review the 24-Hour Overview](docs/overview.md#using-the-overview-with-agents-and-automation)
+and flag incidents or monitoring gaps across your applications.
+
 ## Supported metric sources
 
 StatLite collects application health, traffic, latency, CPU, and memory metrics,

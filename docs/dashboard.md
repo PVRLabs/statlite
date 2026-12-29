@@ -3,6 +3,12 @@
 Charts show the selected target and time range. What a target reports depends
 on its [integration](integrations.md) and configuration.
 
+Select **1h** to see individual polls. In this example, StatLite polls the
+payments API once a minute. The brief rise in average latency just before
+3 PM is easier to see here than in the five-minute averages on **24h**.
+
+![One hour of payments API traffic with scattered client errors, a brief latency spike and a sawtooth pattern in JVM heap usage](images/dashboard-1h.webp)
+
 To compare incidents across targets, choose **24-Hour Overview** from
 **View**. The [overview guide](overview.md) explains the hourly symbols
 and how to return to a target.

@@ -7,6 +7,8 @@ Each target has 23 completed hours followed by the current hour **In progress**.
 Read from oldest to newest. Hover over or focus a cell for a preview.
 Click, tap or press Enter on a focused cell to keep its details open.
 
+![Seven targets in the 24-Hour Overview with rolling 5xx rates and latency, a monitoring gap, and the payments incident expanded at 03:00 UTC](images/overview.webp)
+
 ## Investigate an overnight incident
 
 Suppose payments shows a yellow **!** at 02:00 and a red **×** at 03:00.
@@ -74,21 +76,24 @@ counter pairs, so one may be available without the other.
 
 ## Using the overview with agents and automation
 
-Read the dashboard JSON directly on the StatLite host with the default listener.
+Use an AI agent authorized to see target and incident data. If it can run
+commands on the StatLite host and you use the default listener, try this prompt.
+
+> Run `curl -fsS http://127.0.0.1:9090/api/overview` on the StatLite host.
+> Summarize what needs attention first. Review the 23 completed hours and
+> label the current hour as in progress. For each affected target and UTC
+> hour, explain every true flag in `Reasons`, including HTTP 5xx errors,
+> elevated latency and restarts. Distinguish reported application or
+> dependency health failures from collection failures and missing data.
+> Flag partial measurements. Avoid inferring downtime or root cause.
+
+If the agent cannot run commands on the host, run this command there and
+give the agent the returned JSON to summarize.
 
 ```sh
-curl http://127.0.0.1:9090/api/overview
+curl -fsS http://127.0.0.1:9090/api/overview
 ```
 
 This internal endpoint is outside [API v1](api.md). Its response and
 classification rules may change without notice. Apply the same
 [access controls](security.md) to `/api/overview` as to the dashboard.
-Share the output only with tools authorized to see target and incident data.
-
-Example prompt for the returned JSON
-
-> Summarize affected targets across the 23 completed hours and the current
-> hour in progress. For each affected hour, give the UTC interval and list
-> all true flags in Reasons. Separate reported application or dependency
-> health failures from collection failures and missing observations. Include
-> other warnings, flag partial values and avoid inferring downtime or cause.
