@@ -17,7 +17,7 @@ or Grafana.
 🌐 [Website](https://pvrlabs.xyz/statlite) · 👀 [Interactive demo](https://pvrlabs.xyz/statlite/demo.html)
 
 <p align="center">
-  <img src="docs/images/dashboard.webp" alt="StatLite dashboard monitoring a Spring Boot payments API">
+  <img src="docs/images/dashboard.webp" alt="StatLite dashboard showing 24 hours of traffic and errors for payments-springboot">
   <br><sub>Main application dashboard for the Spring target.</sub>
 </p>
 

@@ -7,11 +7,11 @@ Each target has 23 completed hours followed by the current hour **In progress**.
 Read from oldest to newest. Hover over or focus a cell for a preview.
 Click, tap or press Enter on a focused cell to keep its details open.
 
-![Seven targets in the 24-Hour Overview with rolling 5xx rates and latency, a monitoring gap, and the payments incident expanded at 03:00 UTC](images/overview.webp)
+![Eight targets in the 24-Hour Overview with rolling 5xx rates and latency, a monitoring gap, and the payments-springboot incident expanded at 03:00 UTC](images/overview.webp)
 
 ## Investigate an overnight incident
 
-Suppose payments shows a yellow **!** at 02:00 and a red **×** at 03:00.
+Suppose `payments-springboot` shows a yellow **!** at 02:00 and a red **×** at 03:00.
 Select the first cell. If it reports 12 HTTP 5xx responses in 840 requests,
 about 1.4% of the observed requests failed with server errors. Select the
 next cell. A dependency reported unhealthy during that hour. The sequence
@@ -25,7 +25,7 @@ compare the timing with application logs. You can also switch targets from
 When browser storage is available, StatLite remembers your last view and
 dashboard range separately. Visiting `/` restores that view. New visitors
 and visitors whose saved target is gone start on the first configured
-target. Explicit links such as `/?target=payments&range=24h` take precedence.
+target. Explicit links such as `/?target=payments-springboot&range=24h` take precedence.
 Navigation still works with storage blocked.
 
 ## Read the hourly evidence
