@@ -171,6 +171,12 @@ and RSS.
 | Go `net/http` | [Metrics v1 recipe](integrate/go/net-http.md) | `statlite-metrics` |
 | Gin | [Metrics v1 recipe](integrate/go/gin.md) | `statlite-metrics` |
 
+Both Go recipes expose an application-owned `/statlite/metrics` endpoint.
+They report aggregate HTTP traffic, errors and average latency, application
+status, allocated Go heap, estimated CPU, and restart identity. Point each
+target at one stable application process. Both demos run in
+[public integration testing](integration-testing.md).
+
 ## Reverse proxies
 
 ### Caddy

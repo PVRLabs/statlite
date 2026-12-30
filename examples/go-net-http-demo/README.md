@@ -1,8 +1,8 @@
 # Go net/http StatLite Metrics demo
 
 This runnable standard-library application accompanies the canonical
-[Go `net/http` integration guide](../../docs/integrate/go/net-http.md). The
-guide contains the complete copyable helper and explains status ownership,
+[Go `net/http` integration guide](../../docs/integrate/go/net-http.md). Copy
+[`statlite.go`](statlite.go) to reuse the helper. The guide explains status ownership,
 panic handling, response-writer compatibility, and process-local deployment.
 
 ## Run the demo

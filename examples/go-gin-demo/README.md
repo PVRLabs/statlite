@@ -1,8 +1,7 @@
 # Go Gin StatLite Metrics demo
 
 This runnable Gin application accompanies the canonical
-[Go Gin integration guide](../../docs/integrate/go/gin.md). The guide contains
-the complete copyable helper and explains recovery ordering, status ownership,
+[Go Gin integration guide](../../docs/integrate/go/gin.md). Copy [`statlite.go`](statlite.go) to reuse the helper. The guide explains recovery ordering, status ownership,
 streaming behavior, and process-local deployment.
 
 ## Run the demo
